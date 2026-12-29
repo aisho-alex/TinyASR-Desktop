@@ -25,6 +25,8 @@ struct SmokeOptions
     std::optional<double> cancelAfterSeconds;
     bool showProgress = false;
     std::string language = "auto";
+    std::optional<std::string> expectedLanguage;
+    std::optional<std::string> expectedText;
     TranscriptionOptions transcription;
     AsrModelSettings model;
 };
@@ -37,6 +39,8 @@ void printUsage(const char* executable)
               << "  --ffmpeg PATH           Явный путь к FFmpeg\n"
               << "  --ffprobe PATH          Явный путь к FFprobe\n"
               << "  --language auto|en|ru|uk (по умолчанию auto)\n"
+              << "  --expect-language CODE  Проверить язык результата для integration test\n"
+              << "  --expect-text TEXT      Проверить подстроку результата для integration test\n"
               << "  --beam N                Ширина beam search (по умолчанию 4)\n"
               << "  --threads N             Потоки CPU (по умолчанию до 4)\n"
               << "  --no-paragraphs         Отключить tinypar\n"
@@ -99,6 +103,10 @@ SmokeOptions parseOptions(int argc, char** argv)
             options.ffprobe = pathFromCurrentDirectory(requiredValue(index, argc, argv));
         else if (argument == "--language")
             options.language = juce::String(requiredValue(index, argc, argv)).toLowerCase().toStdString();
+        else if (argument == "--expect-language")
+            options.expectedLanguage = requiredValue(index, argc, argv);
+        else if (argument == "--expect-text")
+            options.expectedText = requiredValue(index, argc, argv);
         else if (argument == "--beam")
             options.transcription.beam = parseUnsigned(requiredValue(index, argc, argv), "--beam");
         else if (argument == "--threads")
@@ -207,10 +215,23 @@ int main(int argc, char** argv)
         condition.wait(lock, [&] { return finished; });
         auto finalOutcome = std::move(*outcome);
         lock.unlock();
+        // onFinished notifies before the worker callback returns. Do not destroy
+        // the condition variable until that callback and the JUCE thread finish.
+        while (worker.isTranscribing())
+            juce::Thread::sleep(1);
 
         switch (finalOutcome.completion)
         {
             case TranscriptionCompletion::completed:
+                if (! finalOutcome.result.has_value() || finalOutcome.result->words.empty())
+                    throw AsrError("Файловая транскрибация завершилась без слов");
+                if (options.expectedLanguage.has_value()
+                    && finalOutcome.result->language != *options.expectedLanguage)
+                    throw AsrError("Неожиданный язык результата: " + finalOutcome.result->language
+                                   + " (ожидался " + *options.expectedLanguage + ")");
+                if (options.expectedText.has_value()
+                    && finalOutcome.result->text.find(*options.expectedText) == std::string::npos)
+                    throw AsrError("В результате нет ожидаемого текста: " + *options.expectedText);
                 std::cout << finalOutcome.result->toJson() << '\n';
                 return 0;
             case TranscriptionCompletion::cancelled:

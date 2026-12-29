@@ -18,7 +18,12 @@ int main()
 {
     try
     {
-        const juce::File file("/tmp/opencode/tinyasr-settings-smoke.properties");
+        const auto overridePath = juce::SystemStats::getEnvironmentVariable("TINYASR_SETTINGS_FILE", {});
+        const auto file = overridePath.isNotEmpty()
+                              ? juce::File::getCurrentWorkingDirectory().getChildFile(overridePath)
+                              : juce::File::getSpecialLocation(juce::File::tempDirectory)
+                                    .getChildFile("tinyasr-settings-smoke.properties");
+        file.getParentDirectory().createDirectory();
         file.replaceWithText(
             "<?xml version=\"1.0\"?><PROPERTIES>"
             "<VALUE name=\"asr.beam\" val=\"999\"/>"
@@ -46,6 +51,18 @@ int main()
         require(clamped.beam == 1, "Beam не ограничен снизу");
         require(clamped.threads == 64, "Потоки не ограничены сверху");
         require(std::abs(clamped.contextScore - 1.5F) < 1.0e-6F, "NaN context score не восстановлен");
+
+        auto unicode = clamped;
+        unicode.title = juce::String(u8"Заголовок ✓");
+        unicode.description = juce::String(u8"Строка 1\nСтрока 2");
+        unicode.caption = juce::String(u8"Подпись");
+        unicode.paragraphs = true;
+        require(store.save(unicode), "Не удалось сохранить Unicode-настройки");
+        const auto restored = store.load();
+        require(restored.title == unicode.title && restored.description == unicode.description
+                    && restored.caption == unicode.caption && restored.paragraphs,
+                "Unicode/переносы/флаги не пережили сохранение настроек");
+        require(store.isValid(), "Файл настроек после сохранения невалиден");
 
         file.replaceWithText("not a valid properties file");
         desktop::settings::Store corrupted;

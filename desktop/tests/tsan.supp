@@ -1,0 +1,8 @@
+# The statically linked TinyASR Rust release library is not TSan-instrumented.
+# Its Rust atomic acquire/release operations are invisible to TSan, which otherwise
+# reports false races between the caller and TinyASR's internal worker pool.
+# Keep these suppressions limited to Rust implementation symbols: desktop C++
+# callbacks, worker lifetime, FFmpeg, SQLite and settings remain instrumented.
+race:tinyasr
+race:tinylid
+race:alloc::raw_vec

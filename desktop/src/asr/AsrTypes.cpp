@@ -14,7 +14,7 @@ std::string wordsToText(const std::vector<Word>& words)
         if (text.isEmpty())
             continue;
 
-        if (output.isEmpty() || word.join || output.endsWith("\n"))
+        if (output.isEmpty() || word.join || output.endsWith("\n") || text.startsWith("\n"))
             output += text;
         else
             output += " " + text;

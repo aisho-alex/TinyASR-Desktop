@@ -1,6 +1,6 @@
 # TinyASR Desktop — developer build
 
-C++/JUCE-приложение разрабатывается по плану [`docs/UI_PLAN.md`](../docs/UI_PLAN.md). Выполнены этапы 1–8: главное окно, C++-интеграция TinyASR, FFmpeg worker, разделы «Файл» и «Микрофон», общий результат, SQLite-история, настройки, системная тема и горячие клавиши.
+C++/JUCE-приложение разрабатывается по плану [`docs/UI_PLAN.md`](../docs/UI_PLAN.md). Выполнены этапы 1–10: главное окно, C++-интеграция TinyASR, FFmpeg worker, разделы «Файл» и «Микрофон», общий результат, SQLite-история, настройки, системная тема, горячие клавиши, автономный AppImage и комплексная стабилизация.
 
 ## Требования сборки
 
@@ -133,6 +133,24 @@ Debug-сборка:
 ```bash
 ../dist/TinyASRDesktop-x86_64.AppImage --open /путь/к/audio.wav
 ```
+
+## Автоматическое тестирование
+
+```bash
+./build.sh Release
+./test.sh Release
+```
+
+CTest включает unit-тесты текста/JSON/таймкодов/streaming/resources, SQLite и настроек, а также FFmpeg integration. Полный speech-набор подключается при configure путями к русскому и английскому WAV:
+
+```bash
+./build.sh Release \
+  -DTINYASR_TEST_RUSSIAN=/path/to/russian.wav \
+  -DTINYASR_TEST_ENGLISH=/path/to/english.wav
+./test.sh Release
+```
+
+Он проверяет auto/manual, WAV/MP3/MP4, streaming, ошибки, отмену, повторные запуски и быстрое завершение worker. Ожидаемые подстроки настраиваются через `TINYASR_TEST_RUSSIAN_TEXT` и `TINYASR_TEST_ENGLISH_TEXT`. Команды ASan/UBSan/TSan, offline-проверка и выполненный ручной UI checklist описаны в [`TESTING.md`](TESTING.md).
 
 ## Smoke-тест без Python
 

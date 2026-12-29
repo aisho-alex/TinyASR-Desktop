@@ -1,42 +1,9 @@
 #include "ui/ResultView.h"
 
-#include <cmath>
+#include "asr/ResultFormatting.h"
 
 namespace
 {
-juce::String formatDuration(double seconds)
-{
-    const auto totalSeconds = static_cast<int>(seconds + 0.5);
-    const auto hours = totalSeconds / 3600;
-    const auto minutes = totalSeconds / 60 % 60;
-    const auto remainingSeconds = totalSeconds % 60;
-    if (hours > 0)
-        return juce::String::formatted("%d:%02d:%02d", hours, minutes, remainingSeconds);
-    return juce::String::formatted("%d:%02d", minutes, remainingSeconds);
-}
-
-juce::String formatTimestamp(double seconds)
-{
-    const auto milliseconds = juce::jmax(std::int64_t { 0 },
-                                         static_cast<std::int64_t>(std::llround(seconds * 1000.0)));
-    const auto hours = static_cast<long long>(milliseconds / 3'600'000);
-    const auto minutes = static_cast<long long>(milliseconds / 60'000 % 60);
-    const auto secondsPart = static_cast<long long>(milliseconds / 1000 % 60);
-    const auto millisPart = static_cast<long long>(milliseconds % 1000);
-    if (hours > 0)
-        return juce::String::formatted("%02lld:%02lld:%02lld.%03lld", hours, minutes, secondsPart, millisPart);
-    return juce::String::formatted("%02lld:%02lld.%03lld", minutes, secondsPart, millisPart);
-}
-
-juce::String wordText(const desktop::asr::Word& word)
-{
-    if (word.text == "\n")
-        return "\\n";
-    if (word.text == "\n\n")
-        return "\\n\\n";
-    return juce::String::fromUTF8(word.text.c_str());
-}
-
 void configureReadOnlyEditor(juce::TextEditor& editor, float fontSize, bool monospaced = false)
 {
     editor.setMultiLine(true);
@@ -84,11 +51,11 @@ void ResultView::WordTableModel::paintCell(juce::Graphics& graphics, int rowNumb
     const auto& word = resultView.currentWords[static_cast<std::size_t>(rowNumber)];
     juce::String value;
     if (columnId == 1)
-        value = wordText(word);
+        value = desktop::asr::formatWordText(word);
     else if (columnId == 2)
-        value = formatTimestamp(word.start);
+        value = desktop::asr::formatTimestamp(word.start);
     else if (columnId == 3)
-        value = formatTimestamp(word.end);
+        value = desktop::asr::formatTimestamp(word.end);
 
     graphics.setColour(resultView.findColour(juce::Label::textColourId));
     graphics.setFont(juce::FontOptions(14.0F));
@@ -169,7 +136,7 @@ void ResultView::showResult(const desktop::asr::TranscriptionResult& result, con
     if (name.isNotEmpty())
         summary += juce::String(u8" — ") + name;
     if (durationSeconds.has_value())
-        summary += juce::String(u8"  •  Длительность: ") + formatDuration(*durationSeconds);
+        summary += juce::String(u8"  •  Длительность: ") + desktop::asr::formatDuration(*durationSeconds);
 
     information.setText(summary, juce::dontSendNotification);
     updatePanels();

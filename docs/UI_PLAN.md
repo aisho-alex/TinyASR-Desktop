@@ -264,6 +264,8 @@ AppImage запускается автономно на текущем ПК; р�
 
 ## 10. Тестирование и стабилизация
 
+**Статус:** выполнен. Добавлены CTest и `desktop/test.sh`: быстрые unit/media-тесты и opt-in speech integration с настраиваемыми RU/EN fixtures. Пять автоматических групп проходят в Release: текст/`join`/переносы, JSON, таймкоды, streaming, resources, настройки, SQLite, FFmpeg, RU/EN auto/manual, WAV/MP3/MP4, отмена/restart/fast destruction. Полный набор также прошёл под ASan/UBSan и TSan; для неинструментированных Rust atomics используется узкий `tests/tsan.supp`, а C++ остаётся под проверкой. Offline подтверждён запретом IPv4/IPv6 sockets и отсутствием network syscalls в `strace`. Ручной checklist в `desktop/TESTING.md` выполнен для тем, горячих клавиш, файла/микрофона, истории и быстрого закрытия. Исправлены пробел перед словом-переносом, округление длительности и UTF-8 ошибки resource validation; синхронизация завершения `AsrSmoke` усилена. Финальный AppImage пересобран и повторно проверен вне проекта при скрытых developer-моделях.
+
 ### Задачи
 
 - Unit-тесты: соединение слов/`join`, переносы, JSON, форматирование времени, настройки, resource resolver.

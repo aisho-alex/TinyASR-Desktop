@@ -10,10 +10,10 @@ bool hasCoreResources(const juce::File& directory)
         && directory.getChildFile("silero_vad.onnx").existsAsFile();
 }
 
-void validateFile(const juce::File& file, const juce::String& description)
+void validateFile(const juce::File& file, const char* description)
 {
     if (! file.existsAsFile() || file.getSize() <= 0)
-        throw AsrError(description.toStdString() + " не найден или пуст: " + file.getFullPathName().toStdString());
+        throw AsrError(std::string(description) + " не найден или пуст: " + file.getFullPathName().toStdString());
 }
 } // namespace
 

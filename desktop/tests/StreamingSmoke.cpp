@@ -17,6 +17,8 @@ struct Options
     juce::File input;
     std::optional<juce::File> modelsDirectory;
     std::string language = "auto";
+    std::optional<std::string> expectedLanguage;
+    std::optional<std::string> expectedText;
     StreamingOptions streaming;
     AsrModelSettings model;
     bool showEvents = false;
@@ -40,13 +42,18 @@ Options parseOptions(int argc, char** argv)
         {
             std::cout << "Использование: " << argv[0]
                       << " INPUT [--language auto|en|ru|uk] [--beam N] [--threads N]"
-                         " [--models-dir PATH] [--no-paragraphs] [--events]\n";
+                         " [--models-dir PATH] [--no-paragraphs] [--events]"
+                         " [--expect-language CODE] [--expect-text TEXT]\n";
             std::exit(0);
         }
         if (argument == "--models-dir")
             options.modelsDirectory = juce::File::getCurrentWorkingDirectory().getChildFile(requiredValue(index, argc, argv));
         else if (argument == "--language")
             options.language = juce::String(requiredValue(index, argc, argv)).toLowerCase().toStdString();
+        else if (argument == "--expect-language")
+            options.expectedLanguage = requiredValue(index, argc, argv);
+        else if (argument == "--expect-text")
+            options.expectedText = requiredValue(index, argc, argv);
         else if (argument == "--beam")
             options.streaming.beam = static_cast<std::uint32_t>(std::stoul(requiredValue(index, argc, argv)));
         else if (argument == "--threads")
@@ -138,6 +145,11 @@ int main(int argc, char** argv)
         }
         if (result.words.empty())
             throw AsrError("Streaming-сессия завершилась без слов");
+        if (options.expectedLanguage.has_value() && result.language != *options.expectedLanguage)
+            throw AsrError("Неожиданный streaming-язык: " + result.language
+                           + " (ожидался " + *options.expectedLanguage + ")");
+        if (options.expectedText.has_value() && result.text.find(*options.expectedText) == std::string::npos)
+            throw AsrError("В streaming-результате нет ожидаемого текста: " + *options.expectedText);
 
         std::cout << result.toJson() << '\n';
         return 0;

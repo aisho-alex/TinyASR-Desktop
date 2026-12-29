@@ -7,6 +7,7 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
 include(FetchContent)
+include(CTest)
 find_package(Threads REQUIRED)
 find_package(SQLite3 REQUIRED)
 find_program(CARGO_EXECUTABLE cargo REQUIRED)
@@ -49,6 +50,7 @@ add_library(tinyasr_desktop_asr STATIC
     src/asr/FileTranscriptionRunner.cpp
     src/asr/LanguageIdentifier.cpp
     src/asr/ResourceResolver.cpp
+    src/asr/ResultFormatting.cpp
     src/asr/StreamingSession.cpp
     src/asr/StreamingResultAccumulator.cpp
     src/asr/TranscriptionWorker.cpp
@@ -122,38 +124,63 @@ target_link_libraries(TinyASRDesktop
         juce::juce_recommended_warning_flags
 )
 
-add_executable(TinyASRAsrSmoke tests/AsrSmoke.cpp)
-target_compile_definitions(TinyASRAsrSmoke PRIVATE JUCE_STRICT_REFCOUNTEDPOINTER=1)
-target_link_libraries(TinyASRAsrSmoke
-    PRIVATE
-        tinyasr_desktop_asr
-        juce::juce_recommended_config_flags
-        juce::juce_recommended_warning_flags
-)
+function(tinyasr_add_test_executable target source)
+    add_executable(${target} ${source})
+    target_compile_definitions(${target} PRIVATE JUCE_STRICT_REFCOUNTEDPOINTER=1)
+    target_link_libraries(${target}
+        PRIVATE
+            tinyasr_desktop_asr
+            juce::juce_recommended_config_flags
+            juce::juce_recommended_warning_flags
+    )
+endfunction()
 
-add_executable(TinyASRStreamingSmoke tests/StreamingSmoke.cpp)
-target_compile_definitions(TinyASRStreamingSmoke PRIVATE JUCE_STRICT_REFCOUNTEDPOINTER=1)
-target_link_libraries(TinyASRStreamingSmoke
-    PRIVATE
-        tinyasr_desktop_asr
-        juce::juce_recommended_config_flags
-        juce::juce_recommended_warning_flags
-)
+tinyasr_add_test_executable(TinyASRUnitTests tests/UnitTests.cpp)
+tinyasr_add_test_executable(TinyASRMediaSmoke tests/MediaSmoke.cpp)
+tinyasr_add_test_executable(TinyASRAsrSmoke tests/AsrSmoke.cpp)
+tinyasr_add_test_executable(TinyASRStreamingSmoke tests/StreamingSmoke.cpp)
+tinyasr_add_test_executable(TinyASRWorkerLifecycleSmoke tests/WorkerLifecycleSmoke.cpp)
+tinyasr_add_test_executable(TinyASRHistorySmoke tests/HistorySmoke.cpp)
+tinyasr_add_test_executable(TinyASRSettingsSmoke tests/SettingsSmoke.cpp)
 
-add_executable(TinyASRHistorySmoke tests/HistorySmoke.cpp)
-target_compile_definitions(TinyASRHistorySmoke PRIVATE JUCE_STRICT_REFCOUNTEDPOINTER=1)
-target_link_libraries(TinyASRHistorySmoke
-    PRIVATE
-        tinyasr_desktop_asr
-        juce::juce_recommended_config_flags
-        juce::juce_recommended_warning_flags
-)
+set(TINYASR_TEST_RUSSIAN "" CACHE FILEPATH "Russian speech WAV used by opt-in integration tests")
+set(TINYASR_TEST_ENGLISH "" CACHE FILEPATH "English speech WAV used by opt-in integration tests")
+set(TINYASR_TEST_RUSSIAN_TEXT "достопримечательности" CACHE STRING "Expected substring in the Russian test sample")
+set(TINYASR_TEST_ENGLISH_TEXT "authorization certificates" CACHE STRING "Expected substring in the English test sample")
 
-add_executable(TinyASRSettingsSmoke tests/SettingsSmoke.cpp)
-target_compile_definitions(TinyASRSettingsSmoke PRIVATE JUCE_STRICT_REFCOUNTEDPOINTER=1)
-target_link_libraries(TinyASRSettingsSmoke
-    PRIVATE
-        tinyasr_desktop_asr
-        juce::juce_recommended_config_flags
-        juce::juce_recommended_warning_flags
-)
+if(BUILD_TESTING)
+    file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/Testing")
+
+    add_test(NAME unit.core COMMAND TinyASRUnitTests)
+    add_test(NAME unit.history
+        COMMAND TinyASRHistorySmoke "${CMAKE_CURRENT_BINARY_DIR}/Testing/history-smoke.sqlite3")
+    add_test(NAME unit.settings COMMAND TinyASRSettingsSmoke)
+    set_tests_properties(unit.settings PROPERTIES
+        ENVIRONMENT "TINYASR_SETTINGS_FILE=${CMAKE_CURRENT_BINARY_DIR}/Testing/settings-smoke.properties")
+    add_test(NAME integration.media
+        COMMAND TinyASRMediaSmoke "${CMAKE_CURRENT_BINARY_DIR}/Testing/media-smoke")
+
+    set_tests_properties(unit.core unit.history unit.settings PROPERTIES
+        LABELS "unit"
+        TIMEOUT 30)
+    set_tests_properties(integration.media PROPERTIES
+        LABELS "integration;media"
+        TIMEOUT 60)
+
+    if(TINYASR_TEST_RUSSIAN AND TINYASR_TEST_ENGLISH)
+        add_test(NAME integration.speech
+            COMMAND bash "${CMAKE_CURRENT_SOURCE_DIR}/tests/IntegrationTests.sh"
+                "${CMAKE_CURRENT_BINARY_DIR}"
+                "${TINYASR_TEST_RUSSIAN}"
+                "${TINYASR_TEST_ENGLISH}"
+                "${CMAKE_CURRENT_BINARY_DIR}/Testing/speech-integration"
+                "${TINYASR_TEST_RUSSIAN_TEXT}"
+                "${TINYASR_TEST_ENGLISH_TEXT}")
+        set_tests_properties(integration.speech PROPERTIES
+            LABELS "integration;speech;streaming;lifecycle"
+            RUN_SERIAL TRUE
+            TIMEOUT 360)
+    else()
+        message(STATUS "Speech integration test is disabled; set TINYASR_TEST_RUSSIAN and TINYASR_TEST_ENGLISH")
+    endif()
+endif()

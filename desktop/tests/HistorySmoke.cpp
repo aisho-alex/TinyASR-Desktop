@@ -1,5 +1,7 @@
 #include "history/HistoryStore.h"
 
+#include <sqlite3.h>
+
 #include <iostream>
 
 namespace
@@ -35,6 +37,21 @@ void removeDatabase(const juce::File& file)
     juce::File(file.getFullPathName() + "-wal").deleteFile();
     juce::File(file.getFullPathName() + "-shm").deleteFile();
 }
+
+int schemaVersion(const juce::File& file)
+{
+    sqlite3* database = nullptr;
+    require(sqlite3_open(file.getFullPathName().toRawUTF8(), &database) == SQLITE_OK,
+            "Не удалось открыть test database");
+    sqlite3_stmt* statement = nullptr;
+    require(sqlite3_prepare_v2(database, "PRAGMA user_version", -1, &statement, nullptr) == SQLITE_OK,
+            "Не удалось подготовить PRAGMA user_version");
+    require(sqlite3_step(statement) == SQLITE_ROW, "PRAGMA user_version не вернул строку");
+    const auto version = sqlite3_column_int(statement, 0);
+    sqlite3_finalize(statement);
+    sqlite3_close(database);
+    return version;
+}
 } // namespace
 
 int main(int argc, char** argv)
@@ -51,20 +68,34 @@ int main(int argc, char** argv)
             require(store.isAvailable(), store.getError().toRawUTF8());
             auto russian = makeRecord(Source::file, "ru", "Проверка", "русский.wav", 1'700'000'000'000);
             auto english = makeRecord(Source::microphone, "en", "Hello", "Microphone", 1'700'000'001'000);
+            english.durationSeconds.reset();
+            english.result.languageProbability.reset();
             russianId = *store.add(russian);
             require(store.add(english).has_value(), "Не удалось добавить микрофонную запись");
             require(store.query().size() == 2, "Неверное число записей после добавления");
             require(store.getLanguages().size() == 2, "Фильтр языков не получил значения");
         }
+        require(schemaVersion(database) == 1, "Миграция не установила user_version=1");
 
         {
             Store store(database);
             require(store.isAvailable(), store.getError().toRawUTF8());
-            require(store.query().size() == 2, "Записи не пережили перезапуск");
+            const auto persisted = store.query();
+            require(persisted.size() == 2, "Записи не пережили перезапуск");
+            require(persisted.front().source == Source::microphone, "Сортировка по дате не работает");
+            require(! persisted.front().durationSeconds.has_value()
+                        && ! persisted.front().result.languageProbability.has_value(),
+                    "NULL-метаданные не сохранились");
 
             Query search;
             search.search = "русский";
             require(store.query(search).size() == 1, "Поиск по имени/тексту не работает");
+            search.search = "%";
+            require(store.query(search).empty(), "Wildcard % не экранируется в поиске");
+            search.search = "_";
+            require(store.query(search).empty(), "Wildcard _ не экранируется в поиске");
+            search.search = "Проверка";
+            require(store.query(search).size() == 1, "Поиск по русскому тексту не работает");
 
             Query microphone;
             microphone.source = Source::microphone;
@@ -79,8 +110,18 @@ int main(int argc, char** argv)
 
             Query future;
             future.fromMilliseconds = 1'800'000'000'000;
-            require(store.query(future).size() == 0, "Фильтр даты не работает");
+            require(store.query(future).empty(), "Фильтр даты не работает");
+            Query period;
+            period.fromMilliseconds = 1'700'000'000'000;
+            period.toMilliseconds = 1'700'000'001'000;
+            require(store.query(period).size() == 1
+                        && store.query(period).front().result.language == "ru",
+                    "Полуоткрытый период дат работает неверно");
+            Query limited;
+            limited.limit = 0;
+            require(store.query(limited).size() == 1, "LIMIT не ограничен безопасным диапазоном");
 
+            require(! store.remove(-1), "Удаление несуществующей записи должно возвращать false");
             require(store.remove(russianId), "Удаление записи не работает");
             require(store.query().size() == 1, "Неверное число записей после удаления");
             require(store.clear(), "Очистка истории не работает");
@@ -92,10 +133,22 @@ int main(int argc, char** argv)
         Store unavailable(corrupted);
         require(! unavailable.isAvailable(), "Повреждённая БД не должна открываться");
         require(unavailable.query().empty(), "Запрос к повреждённой БД должен быть безопасным");
+        require(! unavailable.clear(), "Очистка повреждённой БД должна безопасно завершаться ошибкой");
+
+        const auto future = juce::File(database.getFullPathName() + "-future");
+        sqlite3* futureDatabase = nullptr;
+        require(sqlite3_open(future.getFullPathName().toRawUTF8(), &futureDatabase) == SQLITE_OK,
+                "Не удалось создать future-version database");
+        require(sqlite3_exec(futureDatabase, "PRAGMA user_version=2", nullptr, nullptr, nullptr) == SQLITE_OK,
+                "Не удалось установить future schema version");
+        sqlite3_close(futureDatabase);
+        Store unsupported(future);
+        require(! unsupported.isAvailable(), "БД более новой версии не должна изменяться");
 
         removeDatabase(database);
         removeDatabase(corrupted);
-        std::cout << "PASS: SQLite persistence, migration, search, filters, delete, clear and corrupted DB handling\n";
+        removeDatabase(future);
+        std::cout << "PASS: SQLite migration/restart, NULL metadata, escaped search, filters, delete/clear and invalid DB handling\n";
         return 0;
     }
     catch (const std::exception& error)
