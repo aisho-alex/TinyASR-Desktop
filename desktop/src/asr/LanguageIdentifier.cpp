@@ -68,7 +68,7 @@ LanguageDetection LanguageIdentifier::detect(std::span<const float> pcm,
     const auto status = ::tinylid_detect(handle.get(), pcm.data(), sampleCount, candidateList.c_str(),
                                          language.data(), language.size(), &probability);
     if (status == 0)
-        throw AsrError("Речь не обнаружена; выберите язык вручную");
+        throw SpeechNotFoundError();
     if (status != 1)
         throw AsrError("tinylid не смог определить язык: некорректные аргументы или языки модели");
 

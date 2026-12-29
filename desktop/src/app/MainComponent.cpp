@@ -2,7 +2,7 @@
 
 #include "ui/FilePage.h"
 #include "ui/HistoryPage.h"
-#include "ui/PlaceholderPage.h"
+#include "ui/MicrophonePage.h"
 
 MainComponent::MainComponent()
     : tabs(juce::TabbedButtonBar::TabsAtTop)
@@ -30,12 +30,17 @@ MainComponent::MainComponent()
             historyPage->addFileResult(result, sourceFile, duration);
         };
 
+    auto* microphonePage = new MicrophonePage(model, modelError);
+    microphonePage->onTranscriptionCompleted =
+        [historyPage](const desktop::asr::TranscriptionResult& result, const juce::String& deviceName,
+                      double duration)
+        {
+            historyPage->addMicrophoneResult(result, deviceName, duration);
+        };
+
     const auto background = getLookAndFeel().findColour(juce::ResizableWindow::backgroundColourId);
     tabs.addTab(juce::String(u8"Файл"), background, filePage, true);
-    tabs.addTab(juce::String(u8"Микрофон"), background,
-                new PlaceholderPage(juce::String(u8"Потоковое распознавание"),
-                                    juce::String(u8"Здесь появятся выбор микрофона, индикатор уровня и непрерывная запись.")),
-                true);
+    tabs.addTab(juce::String(u8"Микрофон"), background, microphonePage, true);
     tabs.addTab(juce::String(u8"История"), background, historyPage, true);
 
     addAndMakeVisible(tabs);

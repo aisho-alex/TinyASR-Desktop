@@ -49,8 +49,10 @@ add_library(tinyasr_desktop_asr STATIC
     src/asr/LanguageIdentifier.cpp
     src/asr/ResourceResolver.cpp
     src/asr/StreamingSession.cpp
+    src/asr/StreamingResultAccumulator.cpp
     src/asr/TranscriptionWorker.cpp
     src/audio/AudioDecoder.cpp
+    src/audio/MicrophoneTranscriber.cpp
     src/audio/Process.cpp
 )
 target_include_directories(tinyasr_desktop_asr
@@ -61,11 +63,13 @@ target_include_directories(tinyasr_desktop_asr
 target_compile_definitions(tinyasr_desktop_asr
     PUBLIC
         JUCE_USE_CURL=0
+        JUCE_JACK=0
         JUCE_STRICT_REFCOUNTEDPOINTER=1
 )
 target_link_libraries(tinyasr_desktop_asr
     PUBLIC
         juce::juce_core
+        juce::juce_audio_devices
     PRIVATE
         tinyasr_static
         Threads::Threads
@@ -87,6 +91,7 @@ target_sources(TinyASRDesktop
         src/app/MainComponent.cpp
         src/ui/FilePage.cpp
         src/ui/HistoryPage.cpp
+        src/ui/MicrophonePage.cpp
         src/ui/PlaceholderPage.cpp
         src/ui/ResultView.cpp
 )
@@ -114,6 +119,15 @@ target_link_libraries(TinyASRDesktop
 add_executable(TinyASRAsrSmoke tests/AsrSmoke.cpp)
 target_compile_definitions(TinyASRAsrSmoke PRIVATE JUCE_STRICT_REFCOUNTEDPOINTER=1)
 target_link_libraries(TinyASRAsrSmoke
+    PRIVATE
+        tinyasr_desktop_asr
+        juce::juce_recommended_config_flags
+        juce::juce_recommended_warning_flags
+)
+
+add_executable(TinyASRStreamingSmoke tests/StreamingSmoke.cpp)
+target_compile_definitions(TinyASRStreamingSmoke PRIVATE JUCE_STRICT_REFCOUNTEDPOINTER=1)
+target_link_libraries(TinyASRStreamingSmoke
     PRIVATE
         tinyasr_desktop_asr
         juce::juce_recommended_config_flags

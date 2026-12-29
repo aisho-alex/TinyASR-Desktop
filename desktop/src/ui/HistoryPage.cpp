@@ -24,6 +24,24 @@ void HistoryPage::addFileResult(const desktop::asr::TranscriptionResult& result,
     HistoryEntry entry;
     entry.result = result;
     entry.sourceFile = sourceFile;
+    entry.sourceName = sourceFile.getFileName();
+    entry.durationSeconds = durationSeconds;
+    entries.insert(entries.begin(), std::move(entry));
+
+    description.setText(juce::String(u8"Успешных результатов в этой сессии: ") + juce::String(entries.size())
+                            + juce::String(u8". SQLite будет подключён на этапе 7."),
+                        juce::dontSendNotification);
+    entriesList.updateContent();
+    entriesList.selectRow(0);
+}
+
+void HistoryPage::addMicrophoneResult(const desktop::asr::TranscriptionResult& result,
+                                      const juce::String& deviceName, double durationSeconds)
+{
+    HistoryEntry entry;
+    entry.result = result;
+    entry.source = HistorySource::microphone;
+    entry.sourceName = deviceName;
     entry.durationSeconds = durationSeconds;
     entries.insert(entries.begin(), std::move(entry));
 
@@ -52,7 +70,7 @@ void HistoryPage::paintListBoxItem(int rowNumber, juce::Graphics& graphics, int 
     auto area = juce::Rectangle<int>(0, 0, width, height).reduced(10, 7);
     graphics.setColour(findColour(juce::Label::textColourId));
     graphics.setFont(juce::FontOptions(15.0f, juce::Font::bold));
-    graphics.drawFittedText(entry.sourceFile.getFileName(), area.removeFromTop(21),
+    graphics.drawFittedText(entry.sourceName, area.removeFromTop(21),
                             juce::Justification::centredLeft, 1);
 
     graphics.setFont(juce::FontOptions(12.0f));
@@ -78,8 +96,10 @@ void HistoryPage::selectedRowsChanged(int lastRowSelected)
     }
 
     const auto& entry = entries[static_cast<std::size_t>(lastRowSelected)];
-    resultView.showResult(entry.result, juce::String(u8"Файл"), entry.sourceFile.getFileName(),
-                          entry.durationSeconds);
+    resultView.showResult(entry.result,
+                          entry.source == HistorySource::file ? juce::String(u8"Файл")
+                                                              : juce::String(u8"Микрофон"),
+                          entry.sourceName, entry.durationSeconds);
 }
 
 void HistoryPage::resized()

@@ -2,11 +2,19 @@
 
 #include "ui/ResultView.h"
 
+enum class HistorySource
+{
+    file,
+    microphone
+};
+
 struct HistoryEntry
 {
     juce::Time created = juce::Time::getCurrentTime();
     desktop::asr::TranscriptionResult result;
+    HistorySource source = HistorySource::file;
     juce::File sourceFile;
+    juce::String sourceName;
     std::optional<double> durationSeconds;
 };
 
@@ -18,6 +26,8 @@ public:
 
     void addFileResult(const desktop::asr::TranscriptionResult& result, const juce::File& sourceFile,
                        std::optional<double> durationSeconds);
+    void addMicrophoneResult(const desktop::asr::TranscriptionResult& result, const juce::String& deviceName,
+                             double durationSeconds);
     void resized() override;
 
 private:

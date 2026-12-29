@@ -147,6 +147,8 @@ WAV, MP3, M4A/OGG и видео с аудио успешно декодирую�
 
 ## 5. Раздел «Микрофон» и потоковый TinyASR
 
+**Статус:** выполнен. Реализованы список входов с явной маской каналов, runtime permission, mono-mix и Lagrange-ресемплинг в RT-safe callback, предварительно выделенный FIFO, RMS/peak, Start/Stop и streaming thread. Auto использует tinylid с повторными попытками и передаёт накопленный PCM в сессию. `StreamingResultAccumulator` корректно обрабатывает partial/commit/replace/eou; текущая фраза отделена от зафиксированного текста. Ошибки захвата не сохраняются, успешный Stop попадает в историю. `TinyASRStreamingSmoke` проверил русский и английский; на длинном файле — 11 commit и tinypar replace без дублирования. Через PipeWire в реальный JUCE capture stream поданы русский и английский WAV: UI показал уровень, auto detection, partial, EOU, финальный Stop и запись в истории.
+
 ### Задачи
 
 - Получить список входных JUCE audio devices и позволить выбрать устройство.

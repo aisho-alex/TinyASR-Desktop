@@ -28,6 +28,15 @@ public:
     }
 };
 
+class SpeechNotFoundError final : public std::runtime_error
+{
+public:
+    SpeechNotFoundError()
+        : std::runtime_error("Речь не обнаружена; выберите язык вручную")
+    {
+    }
+};
+
 struct Word
 {
     std::string text;
