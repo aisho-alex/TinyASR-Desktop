@@ -1,5 +1,7 @@
 #include "MainComponent.h"
 
+#include "ui/FilePage.h"
+#include "ui/HistoryPage.h"
 #include "ui/PlaceholderPage.h"
 
 MainComponent::MainComponent()
@@ -7,19 +9,34 @@ MainComponent::MainComponent()
 {
     setSize(1040, 720);
 
+    std::shared_ptr<desktop::asr::AsrModel> model;
+    juce::String modelError;
+    try
+    {
+        model = std::make_shared<desktop::asr::AsrModel>();
+    }
+    catch (const std::exception& error)
+    {
+        modelError = juce::String(u8"Не удалось инициализировать TinyASR: ")
+                     + juce::String::fromUTF8(error.what());
+    }
+
+    auto* historyPage = new HistoryPage();
+    auto* filePage = new FilePage(model, modelError);
+    filePage->onTranscriptionCompleted =
+        [historyPage](const desktop::asr::TranscriptionResult& result, const juce::File& sourceFile,
+                      std::optional<double> duration)
+        {
+            historyPage->addFileResult(result, sourceFile, duration);
+        };
+
     const auto background = getLookAndFeel().findColour(juce::ResizableWindow::backgroundColourId);
-    tabs.addTab(juce::String(u8"Файл"), background,
-                new PlaceholderPage(juce::String(u8"Транскрибация файла"),
-                                    juce::String(u8"Выберите аудио или видео. Здесь появятся настройки языка, прогресс и результат.")),
-                true);
+    tabs.addTab(juce::String(u8"Файл"), background, filePage, true);
     tabs.addTab(juce::String(u8"Микрофон"), background,
                 new PlaceholderPage(juce::String(u8"Потоковое распознавание"),
                                     juce::String(u8"Здесь появятся выбор микрофона, индикатор уровня и непрерывная запись.")),
                 true);
-    tabs.addTab(juce::String(u8"История"), background,
-                new PlaceholderPage(juce::String(u8"История транскрибаций"),
-                                    juce::String(u8"Здесь появятся сохранённые результаты, поиск, фильтры и удаление.")),
-                true);
+    tabs.addTab(juce::String(u8"История"), background, historyPage, true);
 
     addAndMakeVisible(tabs);
 }

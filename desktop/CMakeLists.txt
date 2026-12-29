@@ -85,7 +85,10 @@ target_sources(TinyASRDesktop
     PRIVATE
         src/app/Main.cpp
         src/app/MainComponent.cpp
+        src/ui/FilePage.cpp
+        src/ui/HistoryPage.cpp
         src/ui/PlaceholderPage.cpp
+        src/ui/ResultView.cpp
 )
 
 target_include_directories(TinyASRDesktop PRIVATE src)
