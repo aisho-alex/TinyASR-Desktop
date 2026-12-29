@@ -20,8 +20,9 @@ juce::String timestamp(const juce::Time& time)
 }
 } // namespace
 
-HistoryPage::HistoryPage()
-    : store(std::make_unique<desktop::history::Store>(desktop::history::Store::defaultDatabaseFile()))
+HistoryPage::HistoryPage(std::shared_ptr<desktop::settings::Store> settingsStore)
+    : store(std::make_unique<desktop::history::Store>(desktop::history::Store::defaultDatabaseFile())),
+      settings(std::move(settingsStore))
 {
     title.setText(juce::String(u8"История транскрибаций"), juce::dontSendNotification);
     title.setFont(juce::FontOptions(24.0f, juce::Font::bold));
@@ -39,19 +40,37 @@ HistoryPage::HistoryPage()
     sourceCombo.addItem(juce::String(u8"Все источники"), 1);
     sourceCombo.addItem(juce::String(u8"Файл"), 2);
     sourceCombo.addItem(juce::String(u8"Микрофон"), 3);
-    sourceCombo.setSelectedId(1, juce::dontSendNotification);
-    sourceCombo.onChange = [this] { reload(); };
+    sourceCombo.setSelectedId(settings != nullptr ? juce::jlimit(1, 3, settings->getIntValue("history.source", 1)) : 1,
+                              juce::dontSendNotification);
+    sourceCombo.onChange = [this]
+    {
+        if (settings != nullptr)
+            settings->setValue("history.source", sourceCombo.getSelectedId());
+        reload();
+    };
     addAndMakeVisible(sourceCombo);
 
-    languageCombo.onChange = [this] { reload(); };
+    languageCombo.onChange = [this]
+    {
+        if (settings != nullptr)
+            settings->setValue("history.language", languageCombo.getSelectedId() > 1 ? languageCombo.getText()
+                                                                                     : juce::String());
+        reload();
+    };
     addAndMakeVisible(languageCombo);
 
     periodCombo.addItem(juce::String(u8"За всё время"), 1);
     periodCombo.addItem(juce::String(u8"Сегодня"), 2);
     periodCombo.addItem(juce::String(u8"Последние 7 дней"), 3);
     periodCombo.addItem(juce::String(u8"Последние 30 дней"), 4);
-    periodCombo.setSelectedId(1, juce::dontSendNotification);
-    periodCombo.onChange = [this] { reload(); };
+    periodCombo.setSelectedId(settings != nullptr ? juce::jlimit(1, 4, settings->getIntValue("history.period", 1)) : 1,
+                              juce::dontSendNotification);
+    periodCombo.onChange = [this]
+    {
+        if (settings != nullptr)
+            settings->setValue("history.period", periodCombo.getSelectedId());
+        reload();
+    };
     addAndMakeVisible(periodCombo);
 
     deleteButton.onClick = [this] { confirmDelete(); };
@@ -67,8 +86,20 @@ HistoryPage::HistoryPage()
     entriesList.setColour(juce::ListBox::outlineColourId, juce::Colours::transparentBlack);
     addAndMakeVisible(entriesList);
     addChildComponent(resultView);
+    resultView.setSettingsStore(settings);
 
     reload();
+}
+
+void HistoryPage::focusSearch()
+{
+    searchEditor.grabKeyboardFocus();
+    searchEditor.selectAll();
+}
+
+ResultView& HistoryPage::getResultView() noexcept
+{
+    return resultView;
 }
 
 bool HistoryPage::addFileResult(const desktop::asr::TranscriptionResult& result, const juce::File& sourceFile,
@@ -179,7 +210,9 @@ void HistoryPage::reload(std::optional<std::int64_t> selectId)
 
 void HistoryPage::updateLanguageFilter()
 {
-    const auto previous = languageCombo.getSelectedId() > 1 ? languageCombo.getText() : juce::String();
+    const auto previous = languageCombo.getSelectedId() > 1
+                              ? languageCombo.getText()
+                              : (settings != nullptr ? settings->getValue("history.language") : juce::String());
     languageCombo.clear(juce::dontSendNotification);
     languageCombo.addItem(juce::String(u8"Все языки"), 1);
     auto selectedId = 1;

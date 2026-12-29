@@ -39,8 +39,10 @@ juce::String formatClock(double seconds)
 }
 } // namespace
 
-FilePage::FilePage(std::shared_ptr<desktop::asr::AsrModel> asrModel, const juce::String& initialError)
-    : model(std::move(asrModel))
+FilePage::FilePage(std::shared_ptr<desktop::asr::AsrModel> asrModel, const juce::String& initialError,
+                   std::shared_ptr<desktop::settings::Store> settingsStore,
+                   desktop::asr::TranscriptionOptions options)
+    : model(std::move(asrModel)), settings(std::move(settingsStore)), transcriptionOptions(std::move(options))
 {
     title.setText(juce::String(u8"Транскрибация файла"), juce::dontSendNotification);
     title.setFont(juce::FontOptions(24.0f, juce::Font::bold));
@@ -81,7 +83,26 @@ FilePage::FilePage(std::shared_ptr<desktop::asr::AsrModel> asrModel, const juce:
         for (std::size_t index = 0; index < languages.size(); ++index)
             languageCombo.addItem(languageName(languages[index]), static_cast<int>(index) + 2);
     }
-    languageCombo.setSelectedId(1, juce::dontSendNotification);
+    auto selectedLanguageId = 1;
+    if (settings != nullptr && model != nullptr)
+    {
+        const auto storedLanguage = settings->getValue("file.language", "auto");
+        const auto& languages = model->getLanguages();
+        for (std::size_t index = 0; index < languages.size(); ++index)
+        {
+            if (storedLanguage == juce::String::fromUTF8(languages[index].c_str()))
+                selectedLanguageId = static_cast<int>(index) + 2;
+        }
+    }
+    languageCombo.setSelectedId(selectedLanguageId, juce::dontSendNotification);
+    languageCombo.onChange = [this]
+    {
+        if (settings == nullptr)
+            return;
+        const auto selectedId = languageCombo.getSelectedId();
+        settings->setValue("file.language", selectedId == 1 ? "auto"
+                           : model->getLanguages()[static_cast<std::size_t>(selectedId - 2)]);
+    };
     addAndMakeVisible(languageCombo);
 
     startButton.onClick = [this] { startTranscription(); };
@@ -100,6 +121,7 @@ FilePage::FilePage(std::shared_ptr<desktop::asr::AsrModel> asrModel, const juce:
     errorLabel.setMinimumHorizontalScale(0.45F);
     addAndMakeVisible(errorLabel);
     addChildComponent(resultView);
+    resultView.setSettingsStore(settings);
 
     if (model != nullptr)
     {
@@ -134,6 +156,41 @@ FilePage::~FilePage()
         worker->cancel();
         worker.reset();
     }
+}
+
+void FilePage::openFileDialog()
+{
+    chooseFile();
+}
+
+bool FilePage::isBusy() const noexcept
+{
+    return running;
+}
+
+ResultView& FilePage::getResultView() noexcept
+{
+    return resultView;
+}
+
+void FilePage::cancelWithConfirmation()
+{
+    if (! running || cancelRequested)
+        return;
+
+    const auto options = juce::MessageBoxOptions {}
+        .withIconType(juce::MessageBoxIconType::WarningIcon)
+        .withTitle(juce::String(u8"Отменить транскрибацию?"))
+        .withMessage(juce::String(u8"Текущая обработка файла будет остановлена. Результат не попадёт в историю."))
+        .withButton(juce::String(u8"Отменить задачу"), 1)
+        .withButton(juce::String(u8"Продолжить"), 0);
+    cancelConfirmation = juce::AlertWindow::showScopedAsync(
+        options,
+        [safe = juce::Component::SafePointer<FilePage>(this)](int result)
+        {
+            if (result == 1 && safe != nullptr)
+                safe->cancelTranscription();
+        });
 }
 
 void FilePage::chooseFile()
@@ -281,7 +338,7 @@ void FilePage::startTranscription()
         });
     };
 
-    if (! worker->start({ selectedFile, currentLanguage, {} }, std::move(callbacks)))
+    if (! worker->start({ selectedFile, currentLanguage, transcriptionOptions }, std::move(callbacks)))
     {
         running = false;
         statusLabel.setText(juce::String(u8"Ошибка"), juce::dontSendNotification);

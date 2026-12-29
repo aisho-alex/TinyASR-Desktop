@@ -11,8 +11,14 @@ class FilePage final : public juce::Component,
                        private juce::Timer
 {
 public:
-    FilePage(std::shared_ptr<desktop::asr::AsrModel> model, const juce::String& initialError);
+    FilePage(std::shared_ptr<desktop::asr::AsrModel> model, const juce::String& initialError,
+             std::shared_ptr<desktop::settings::Store> settings, desktop::asr::TranscriptionOptions options);
     ~FilePage() override;
+
+    void openFileDialog();
+    void cancelWithConfirmation();
+    bool isBusy() const noexcept;
+    ResultView& getResultView() noexcept;
 
     std::function<bool(const desktop::asr::TranscriptionResult&, const juce::File&,
                        std::optional<double>, std::uint32_t)> onTranscriptionCompleted;
@@ -39,6 +45,8 @@ private:
     void timerCallback() override;
 
     std::shared_ptr<desktop::asr::AsrModel> model;
+    std::shared_ptr<desktop::settings::Store> settings;
+    desktop::asr::TranscriptionOptions transcriptionOptions;
     std::unique_ptr<desktop::asr::TranscriptionWorker> worker;
     std::unique_ptr<desktop::audio::AudioDecoder> metadataDecoder;
     std::unique_ptr<juce::FileChooser> fileChooser;
@@ -71,6 +79,7 @@ private:
     juce::Label timeLabel;
     juce::Label errorLabel;
     ResultView resultView;
+    juce::ScopedMessageBox cancelConfirmation;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(FilePage)
 };

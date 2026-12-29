@@ -11,7 +11,10 @@ class HistoryPage final : public juce::Component,
                           private juce::Timer
 {
 public:
-    HistoryPage();
+    explicit HistoryPage(std::shared_ptr<desktop::settings::Store> settings);
+
+    void focusSearch();
+    ResultView& getResultView() noexcept;
 
     bool addFileResult(const desktop::asr::TranscriptionResult& result, const juce::File& sourceFile,
                        std::optional<double> durationSeconds, std::uint32_t threads);
@@ -35,6 +38,7 @@ private:
     void timerCallback() override;
 
     std::unique_ptr<desktop::history::Store> store;
+    std::shared_ptr<desktop::settings::Store> settings;
     std::vector<HistoryEntry> entries;
 
     juce::Label title;

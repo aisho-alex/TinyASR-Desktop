@@ -1,6 +1,7 @@
 #pragma once
 
 #include "asr/AsrTypes.h"
+#include "settings/SettingsStore.h"
 
 #include <juce_gui_extra/juce_gui_extra.h>
 
@@ -14,6 +15,8 @@ public:
     void showResult(const desktop::asr::TranscriptionResult& result, const juce::String& source,
                     const juce::String& sourceName, std::optional<double> durationSeconds);
     void showInterim(const std::string& language, const std::vector<desktop::asr::Word>& words);
+    void setSettingsStore(std::shared_ptr<desktop::settings::Store> settings);
+    void copyText();
     void clear();
     void resized() override;
 
@@ -56,6 +59,7 @@ private:
     juce::String sourceName;
     juce::String displayText;
     ViewMode viewMode = ViewMode::text;
+    std::shared_ptr<desktop::settings::Store> settings;
 
     juce::Label information;
     juce::TextButton copyButton { juce::String(u8"Копировать") };

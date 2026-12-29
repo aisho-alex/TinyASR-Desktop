@@ -7,8 +7,13 @@ class MicrophonePage final : public juce::Component,
                              private juce::Timer
 {
 public:
-    MicrophonePage(std::shared_ptr<desktop::asr::AsrModel> model, const juce::String& initialError);
+    MicrophonePage(std::shared_ptr<desktop::asr::AsrModel> model, const juce::String& initialError,
+                   std::shared_ptr<desktop::settings::Store> settings, desktop::asr::StreamingOptions options);
     ~MicrophonePage() override;
+
+    void toggleRecording();
+    bool isBusy() const noexcept;
+    ResultView& getResultView() noexcept;
 
     std::function<bool(const desktop::asr::TranscriptionResult&, const juce::String&, double,
                        std::uint32_t)> onTranscriptionCompleted;
@@ -43,6 +48,8 @@ private:
     void timerCallback() override;
 
     std::shared_ptr<desktop::asr::AsrModel> model;
+    std::shared_ptr<desktop::settings::Store> settings;
+    desktop::asr::StreamingOptions streamingOptions;
     std::unique_ptr<desktop::audio::MicrophoneTranscriber> transcriber;
     std::vector<desktop::asr::Word> committedWords;
     std::optional<desktop::asr::LanguageDetection> detection;

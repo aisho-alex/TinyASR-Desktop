@@ -101,14 +101,7 @@ ResultView::ResultView()
     information.setMinimumHorizontalScale(0.55F);
     addAndMakeVisible(information);
 
-    copyButton.onClick = [this]
-    {
-        if (displayText.isNotEmpty())
-        {
-            juce::SystemClipboard::copyTextToClipboard(displayText);
-            showOperationStatus(juce::String(u8"Текст скопирован"));
-        }
-    };
+    copyButton.onClick = [this] { copyText(); };
     addAndMakeVisible(copyButton);
 
     timestampsButton.onClick = [this]
@@ -261,9 +254,27 @@ void ResultView::updateControls()
     jsonButton.setToggleState(viewMode == ViewMode::json, juce::dontSendNotification);
 }
 
+void ResultView::setSettingsStore(std::shared_ptr<desktop::settings::Store> settingsStore)
+{
+    settings = std::move(settingsStore);
+    if (settings != nullptr)
+        setViewMode(static_cast<ViewMode>(juce::jlimit(0, 2, settings->getIntValue("result.viewMode", 0))));
+}
+
+void ResultView::copyText()
+{
+    if (displayText.isNotEmpty())
+    {
+        juce::SystemClipboard::copyTextToClipboard(displayText);
+        showOperationStatus(juce::String(u8"Текст скопирован"));
+    }
+}
+
 void ResultView::setViewMode(ViewMode mode)
 {
     viewMode = mode;
+    if (settings != nullptr)
+        settings->setValue("result.viewMode", static_cast<int>(mode));
     if (mode == ViewMode::json)
         updateJsonPanel();
     else if (mode == ViewMode::timestamps)

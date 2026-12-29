@@ -49,8 +49,10 @@ void MicrophonePage::LevelMeter::paint(juce::Graphics& graphics)
 }
 
 MicrophonePage::MicrophonePage(std::shared_ptr<desktop::asr::AsrModel> asrModel,
-                               const juce::String& initialError)
-    : model(std::move(asrModel))
+                               const juce::String& initialError,
+                               std::shared_ptr<desktop::settings::Store> settingsStore,
+                               desktop::asr::StreamingOptions options)
+    : model(std::move(asrModel)), settings(std::move(settingsStore)), streamingOptions(std::move(options))
 {
     title.setText(juce::String(u8"Потоковое распознавание"), juce::dontSendNotification);
     title.setFont(juce::FontOptions(24.0f, juce::Font::bold));
@@ -59,6 +61,11 @@ MicrophonePage::MicrophonePage(std::shared_ptr<desktop::asr::AsrModel> asrModel,
     deviceLabel.setText(juce::String(u8"Микрофон"), juce::dontSendNotification);
     deviceLabel.setJustificationType(juce::Justification::centredRight);
     addAndMakeVisible(deviceLabel);
+    deviceCombo.onChange = [this]
+    {
+        if (settings != nullptr)
+            settings->setValue("microphone.device", deviceCombo.getText());
+    };
     addAndMakeVisible(deviceCombo);
     refreshButton.onClick = [this] { refreshDevices(); };
     addAndMakeVisible(refreshButton);
@@ -73,7 +80,26 @@ MicrophonePage::MicrophonePage(std::shared_ptr<desktop::asr::AsrModel> asrModel,
         for (std::size_t index = 0; index < languages.size(); ++index)
             languageCombo.addItem(languageName(languages[index]), static_cast<int>(index) + 2);
     }
-    languageCombo.setSelectedId(1, juce::dontSendNotification);
+    auto selectedLanguageId = 1;
+    if (settings != nullptr && model != nullptr)
+    {
+        const auto storedLanguage = settings->getValue("microphone.language", "auto");
+        const auto& languages = model->getLanguages();
+        for (std::size_t index = 0; index < languages.size(); ++index)
+        {
+            if (storedLanguage == juce::String::fromUTF8(languages[index].c_str()))
+                selectedLanguageId = static_cast<int>(index) + 2;
+        }
+    }
+    languageCombo.setSelectedId(selectedLanguageId, juce::dontSendNotification);
+    languageCombo.onChange = [this]
+    {
+        if (settings == nullptr)
+            return;
+        const auto selectedId = languageCombo.getSelectedId();
+        settings->setValue("microphone.language", selectedId == 1 ? "auto"
+                           : model->getLanguages()[static_cast<std::size_t>(selectedId - 2)]);
+    };
     addAndMakeVisible(languageCombo);
 
     startButton.onClick = [this] { requestStart(); };
@@ -108,6 +134,7 @@ MicrophonePage::MicrophonePage(std::shared_ptr<desktop::asr::AsrModel> asrModel,
     errorLabel.setMinimumHorizontalScale(0.55F);
     addAndMakeVisible(errorLabel);
     addChildComponent(resultView);
+    resultView.setSettingsStore(settings);
 
     if (model != nullptr)
     {
@@ -140,6 +167,24 @@ MicrophonePage::~MicrophonePage()
     }
 }
 
+void MicrophonePage::toggleRecording()
+{
+    if (recording)
+        stopRecording();
+    else if (! stopping)
+        requestStart();
+}
+
+bool MicrophonePage::isBusy() const noexcept
+{
+    return recording || stopping;
+}
+
+ResultView& MicrophonePage::getResultView() noexcept
+{
+    return resultView;
+}
+
 void MicrophonePage::refreshDevices()
 {
     if (transcriber == nullptr || recording || stopping)
@@ -148,7 +193,9 @@ void MicrophonePage::refreshDevices()
         return;
     }
 
-    const auto previous = deviceCombo.getText();
+    auto previous = deviceCombo.getText();
+    if (previous.isEmpty() && settings != nullptr)
+        previous = settings->getValue("microphone.device");
     const auto devices = transcriber->getInputDeviceNames();
     deviceCombo.clear(juce::dontSendNotification);
     for (int index = 0; index < devices.size(); ++index)
@@ -260,7 +307,7 @@ void MicrophonePage::startRecording()
 
     try
     {
-        transcriber->start(deviceCombo.getText(), currentLanguage, {}, std::move(callbacks));
+        transcriber->start(deviceCombo.getText(), currentLanguage, streamingOptions, std::move(callbacks));
         recording = true;
         stopping = false;
         recordingStartedMs = juce::Time::getMillisecondCounterHiRes();

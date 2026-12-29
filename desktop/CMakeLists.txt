@@ -56,6 +56,7 @@ add_library(tinyasr_desktop_asr STATIC
     src/audio/MicrophoneTranscriber.cpp
     src/audio/Process.cpp
     src/history/HistoryStore.cpp
+    src/settings/SettingsStore.cpp
 )
 target_include_directories(tinyasr_desktop_asr
     PUBLIC
@@ -71,6 +72,7 @@ target_compile_definitions(tinyasr_desktop_asr
 target_link_libraries(tinyasr_desktop_asr
     PUBLIC
         juce::juce_core
+        juce::juce_data_structures
         juce::juce_audio_devices
     PRIVATE
         tinyasr_static
@@ -97,6 +99,7 @@ target_sources(TinyASRDesktop
         src/ui/MicrophonePage.cpp
         src/ui/PlaceholderPage.cpp
         src/ui/ResultView.cpp
+        src/ui/SettingsPage.cpp
 )
 
 target_include_directories(TinyASRDesktop PRIVATE src)
@@ -140,6 +143,15 @@ target_link_libraries(TinyASRStreamingSmoke
 add_executable(TinyASRHistorySmoke tests/HistorySmoke.cpp)
 target_compile_definitions(TinyASRHistorySmoke PRIVATE JUCE_STRICT_REFCOUNTEDPOINTER=1)
 target_link_libraries(TinyASRHistorySmoke
+    PRIVATE
+        tinyasr_desktop_asr
+        juce::juce_recommended_config_flags
+        juce::juce_recommended_warning_flags
+)
+
+add_executable(TinyASRSettingsSmoke tests/SettingsSmoke.cpp)
+target_compile_definitions(TinyASRSettingsSmoke PRIVATE JUCE_STRICT_REFCOUNTEDPOINTER=1)
+target_link_libraries(TinyASRSettingsSmoke
     PRIVATE
         tinyasr_desktop_asr
         juce::juce_recommended_config_flags

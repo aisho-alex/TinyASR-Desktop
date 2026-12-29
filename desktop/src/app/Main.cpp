@@ -1,4 +1,5 @@
 #include "MainComponent.h"
+#include "settings/SettingsStore.h"
 
 #include <juce_gui_extra/juce_gui_extra.h>
 
@@ -55,9 +56,12 @@ private:
             setUsingNativeTitleBar(true);
             setResizable(true, true);
             setResizeLimits(760, 520, 3840, 2160);
-            setContentOwned(new MainComponent(), true);
-            centreWithSize(getContentComponent()->getWidth(), getContentComponent()->getHeight());
+            auto settings = std::make_shared<desktop::settings::Store>();
+            setContentOwned(new MainComponent(settings), true);
+            centreWithSize(juce::jlimit(760, 3840, settings->getIntValue("window.width", 1040)),
+                           juce::jlimit(520, 2160, settings->getIntValue("window.height", 720)));
             setVisible(true);
+            getContentComponent()->grabKeyboardFocus();
         }
 
         void closeButtonPressed() override
