@@ -163,6 +163,11 @@ void FilePage::openFileDialog()
     chooseFile();
 }
 
+void FilePage::openFile(const juce::File& file)
+{
+    setSelectedFile(file);
+}
+
 bool FilePage::isBusy() const noexcept
 {
     return running;

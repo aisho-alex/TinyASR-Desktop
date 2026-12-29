@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>org.tinyasr.Desktop</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <developer id="org.tinyasr">
+    <name>TinyASR contributors</name>
+  </developer>
+  <url type="homepage">https://github.com/dkaraush/tinyasr</url>
+  <content_rating type="oars-1.1"/>
+  <name>TinyASR Desktop</name>
+  <summary>Local speech transcription with TinyASR</summary>
+  <summary xml:lang="ru">Локальная транскрибация речи с TinyASR</summary>
+  <description>
+    <p>Transcribe audio and video files or continuous microphone speech locally, without a network connection.</p>
+    <p xml:lang="ru">Локальная транскрибация аудио, видео и непрерывной речи с микрофона без сетевого доступа.</p>
+  </description>
+  <launchable type="desktop-id">tinyasr-desktop.desktop</launchable>
+  <provides>
+    <binary>TinyASRDesktop</binary>
+  </provides>
+  <categories>
+    <category>Audio</category>
+    <category>Utility</category>
+  </categories>
+</component>

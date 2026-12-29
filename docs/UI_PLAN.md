@@ -243,6 +243,8 @@ TXT совпадает с отображаемым текстом, JSON вали
 
 ## 9. Сборка AppImage
 
+**Статус:** выполнен. `desktop/package_appimage.sh` формирует AppDir с бинарником, моделями без `.gz`, FFmpeg/FFprobe, recursive `ldd`-зависимостями, X11/GTK и ALSA/SPA plugins, лицензиями, значком и AppStream metadata. `AppRun` использует только относительные пути. Артефакт `dist/TinyASRDesktop-x86_64.AppImage` (~144 МиБ) снабжён `SHA256SUMS.txt` и `build-info.txt`. Запуск из `/tmp/opencode` при скрытом developer `models/` проверен: файловая и микрофонная русская транскрибации сохраняются в SQLite; Python и проектные ресурсы не используются. Missing libraries не обнаружены. Для удобства и автономных проверок добавлен штатный `--open PATH`.
+
 ### Задачи
 
 - Сформировать `AppDir` с `TinyASRDesktop`, необходимыми `.so`, FFmpeg и ресурсами.

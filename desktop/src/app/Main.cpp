@@ -21,9 +21,12 @@ public:
         return false;
     }
 
-    void initialise(const juce::String&) override
+    void initialise(const juce::String& parameters) override
     {
-        mainWindow = std::make_unique<MainWindow>(getApplicationName());
+        juce::String initialFile;
+        if (parameters.trim().startsWith("--open "))
+            initialFile = parameters.trim().substring(7).trim().unquoted();
+        mainWindow = std::make_unique<MainWindow>(getApplicationName(), initialFile);
     }
 
     void shutdown() override
@@ -46,7 +49,7 @@ private:
     class MainWindow final : public juce::DocumentWindow
     {
     public:
-        explicit MainWindow(const juce::String& name)
+        explicit MainWindow(const juce::String& name, const juce::String& initialFile)
             : juce::DocumentWindow(
                   name,
                   juce::Desktop::getInstance().getDefaultLookAndFeel().findColour(
@@ -62,6 +65,8 @@ private:
                            juce::jlimit(520, 2160, settings->getIntValue("window.height", 720)));
             setVisible(true);
             getContentComponent()->grabKeyboardFocus();
+            if (initialFile.isNotEmpty())
+                static_cast<MainComponent*>(getContentComponent())->openFile(juce::File(initialFile));
         }
 
         void closeButtonPressed() override

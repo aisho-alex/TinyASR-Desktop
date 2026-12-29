@@ -110,6 +110,30 @@ Debug-сборка:
 - Локальные сочетания работают только в активном приложении: `Ctrl+O` — файл, `Ctrl+R` — Start/Stop, `Ctrl+F` — поиск, `Ctrl+C` — результат, `Esc` — отмена файловой задачи с подтверждением. Listener регистрируется рекурсивно по компонентам, поэтому сочетания работают и из полей ввода; редакторский `Ctrl+C` сохраняет стандартное поведение.
 - `TinyASRSettingsSmoke` проверяет clamping, NaN и повреждённый XML.
 
+## AppImage
+
+Повторяемая упаковка выполняется командой:
+
+```bash
+./package_appimage.sh Release
+```
+
+Скрипт собирает Release, формирует `build/AppDir` и создаёт:
+
+- `../dist/TinyASRDesktop-x86_64.AppImage` — автономный образ для Linux x86_64;
+- `../dist/SHA256SUMS.txt` — контрольная сумма;
+- `../dist/build-info.txt` — версии JUCE, TinyASR, FFmpeg, appimagetool и состав моделей.
+
+В AppDir входят `TinyASRDesktop`, FFmpeg/FFprobe, четыре несжатые модели, необходимые shared libraries, X11/GTK, ALSA/SPA plugins, значок, `.desktop`, AppStream metadata и лицензии. Python, `.venv`, исходные `.gz` и абсолютные пути к проекту не включаются. `AppRun` задаёт относительные `LD_LIBRARY_PATH`, `ALSA_PLUGIN_DIR`, `SPA_PLUGIN_DIR` и пути к встроенным FFmpeg.
+
+Для packaging дополнительно нужны `curl`, `dpkg-query`, `ldd`, ImageMagick `convert` и `appimagetool`; последний скачивается в `build/tools/` с проверкой зафиксированного SHA-256.
+
+Проверка выполнялась из `/tmp/opencode` при временно скрытом проектном `models/`: AppImage запустился, распознал русский WAV, сохранил файловую и микрофонную записи в SQLite. PipeWire-захват также работает. Открыть файл без dialog можно штатно:
+
+```bash
+../dist/TinyASRDesktop-x86_64.AppImage --open /путь/к/audio.wav
+```
+
 ## Smoke-тест без Python
 
 Собирается консольный target `TinyASRAsrSmoke`. Он запускает тот же `TranscriptionWorker`, декодирует аудио/видео через FFmpeg и выводит JSON в stdout:

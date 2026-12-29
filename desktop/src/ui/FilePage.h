@@ -16,6 +16,7 @@ public:
     ~FilePage() override;
 
     void openFileDialog();
+    void openFile(const juce::File& file);
     void cancelWithConfirmation();
     bool isBusy() const noexcept;
     ResultView& getResultView() noexcept;

@@ -82,6 +82,12 @@ MainComponent::~MainComponent()
     juce::LookAndFeel::setDefaultLookAndFeel(nullptr);
 }
 
+void MainComponent::openFile(const juce::File& file)
+{
+    tabs.setCurrentTabIndex(0);
+    filePage->openFile(file);
+}
+
 void MainComponent::rebuildWorkPages(std::shared_ptr<desktop::asr::AsrModel> model,
                                      const juce::String& modelError)
 {

@@ -1,0 +1,12 @@
+#!/bin/sh
+set -eu
+
+HERE="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
+export LD_LIBRARY_PATH="$HERE/usr/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+export ALSA_PLUGIN_DIR="$HERE/usr/lib/alsa-lib"
+export SPA_PLUGIN_DIR="$HERE/usr/lib/spa-0.2"
+export XDG_DATA_DIRS="$HERE/usr/share${XDG_DATA_DIRS:+:$XDG_DATA_DIRS}:/usr/local/share:/usr/share"
+export TINYASR_FFMPEG="$HERE/usr/bin/ffmpeg"
+export TINYASR_FFPROBE="$HERE/usr/bin/ffprobe"
+
+exec "$HERE/usr/bin/TinyASRDesktop" "$@"

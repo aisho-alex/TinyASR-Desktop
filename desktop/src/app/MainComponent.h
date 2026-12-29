@@ -16,6 +16,8 @@ public:
 
     using juce::Component::keyPressed;
 
+    void openFile(const juce::File& file);
+
     void resized() override;
     bool keyPressed(const juce::KeyPress& key, juce::Component* originatingComponent) override;
 

@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=TinyASR Desktop
+Comment=Local speech transcription with TinyASR
+Comment[ru]=Локальная транскрибация речи с TinyASR
+Exec=TinyASRDesktop
+Icon=tinyasr-desktop
+Terminal=false
+Categories=AudioVideo;
+Keywords=transcription;speech;audio;asr;
+StartupWMClass=TinyASR Desktop

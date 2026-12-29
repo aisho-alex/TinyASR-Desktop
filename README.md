@@ -43,6 +43,13 @@ FFmpeg позволяет передавать WAV, MP3, M4A, OGG, FLAC, а та
 ```bash
 ./desktop/build.sh Release
 ./desktop/run.sh Release
+
+# Автономный AppImage с моделями и FFmpeg
+./desktop/package_appimage.sh Release
+./dist/TinyASRDesktop-x86_64.AppImage
+
+# Можно сразу открыть файл без native dialog
+./dist/TinyASRDesktop-x86_64.AppImage --open /путь/к/аудио.mp3
 ```
 
 ## Структура
