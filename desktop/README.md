@@ -1,14 +1,16 @@
 # TinyASR Desktop — developer build
 
-C++/JUCE-оболочка находится на этапе 1 плана [`docs/UI_PLAN.md`](../docs/UI_PLAN.md). Сейчас реализованы главное окно и три раздела-заглушки; распознавание будет подключено на этапе 2.
+C++/JUCE-приложение разрабатывается по плану [`docs/UI_PLAN.md`](../docs/UI_PLAN.md). Выполнены этапы 1–3: главное окно с тремя разделами, независимая от Python C++-интеграция TinyASR и FFmpeg-конвейер в worker thread. Вкладки пока остаются заглушками; подключение файлового конвейера к рабочему UI относится к этапу 4.
 
 ## Требования сборки
 
 - Linux x86_64;
 - C++20 compiler, CMake 3.22+, Ninja, Git;
-- development-пакеты ALSA, X11, Xext, Xinerama, Xrandr, Xcursor, FreeType, Fontconfig и OpenGL.
+- Rust/Cargo для сборки TinyASR;
+- FFmpeg и FFprobe в `PATH` для developer build;
+- development-пакеты ALSA, X11, Xext, Xinerama, Xrandr, Xcursor, Xi, FreeType, Fontconfig и OpenGL.
 
-JUCE 9.0.7 автоматически скачивается CMake в `desktop/build/<тип>/_deps/`. URL и SHA-256 архива зафиксированы в `CMakeLists.txt`.
+JUCE 9.0.7 автоматически скачивается CMake в `desktop/build/<тип>/_deps/`. URL и SHA-256 архива зафиксированы в `CMakeLists.txt`. TinyASR собирается из соседнего submodule `tinyasr/` командой Cargo с флагом `c-api`; в исполняемые файлы линкуется статическая Release-библиотека `target/release/libtinyasr.a`.
 
 ## Сборка и запуск
 
@@ -25,4 +27,59 @@ Debug-сборка:
 ./run.sh Debug
 ```
 
-Первый запуск сборки требует сети для загрузки JUCE. Повторная сборка использует уже распакованные исходники. Существующий Python CLI в корне проекта не требуется для desktop-приложения.
+Первый запуск сборки требует сети для загрузки JUCE. Повторная сборка использует уже распакованные исходники. Существующий Python CLI в корне проекта не требуется для desktop-приложения и его smoke-теста.
+
+## C++-интеграция ASR
+
+Код находится в `src/asr/`:
+
+- `AsrModel` — проверка TinyASR API 10, загрузка `en-ru-uk.tzf`, Silero VAD и tinypar, настройка CPU-потоков и получение языков из модели;
+- `FileTranscription` — порционная передача mono float32 PCM 16 кГц, готовые слова, прогресс, контекст и финальный результат;
+- `StreamingSession` — RAII-обёртка потоковой сессии и разбор `partial`/`commit`/`replace`/`eou`;
+- `LanguageIdentifier` — tinylid с Silero VAD и выбор языка по первым 30 секундам;
+- `ResourceResolver` — поиск ресурсов без абсолютных проектных путей;
+- `TranscriptionResult` — язык, вероятность auto detection, слова, соединённый текст и formatted JSON.
+
+`ResourceResolver` проверяет `usr/share/tinyasr-desktop/models/` относительно `usr/bin/` будущего AppImage и ищет проектный `models/` в родительских каталогах developer binary. Для явного переопределения можно задать `TINYASR_MODELS_DIR`. Наличие и непустой размер ресурсов проверяются до загрузки; целостность и совместимость моделей проверяет сам TinyASR, ошибки преобразуются в понятные русские сообщения.
+
+По умолчанию используются `beam=4`, до четырёх CPU-потоков и tinypar. Поддерживаются `title`, `description`, `caption` и `contextScore`.
+
+## FFmpeg-декодирование и worker thread
+
+- `audio/MediaTools` ищет FFmpeg/FFprobe рядом с исполняемым файлом (для AppImage) или в `PATH`; доступны переопределения `TINYASR_FFMPEG` и `TINYASR_FFPROBE`.
+- `audio/Process` запускает процесс через `posix_spawn` без shell, владеет PID и pipe, а при уничтожении завершает процесс и освобождает дескрипторы.
+- `audio/AudioDecoder` передаёт первую аудиодорожку как mono float32 16 кГц порциями примерно до 64 КиБ. FFprobe используется для длительности, при его отсутствии или неизвестной длительности распознавание продолжается.
+- `FileTranscriptionRunner` выполняет auto detection по отдельному проходу не более 30 секунд, затем основной проход, отправляет готовые слова и монотонный файловый прогресс.
+- `TranscriptionWorker` запускает конвейер вне UI thread. Все его callbacks вызываются в worker thread; UI должен пересылать события в `MessageManager` и проверять время жизни компонента.
+- Отмена проверяется между PCM-порциями и каждые 100 мс во время ожидания process pipes. Есть 30-секундный таймаут отсутствия PCM и 10-секундный таймаут FFprobe. Повреждённые файлы, отсутствие аудио, пустой PCM и цифровая тишина возвращают ошибки.
+
+## Smoke-тест без Python
+
+Собирается консольный target `TinyASRAsrSmoke`. Он запускает тот же `TranscriptionWorker`, декодирует аудио/видео через FFmpeg и выводит JSON в stdout:
+
+```bash
+./build/Release/TinyASRAsrSmoke /путь/к/russian.wav \
+    --language auto --beam 4 --threads 4
+```
+
+Поддерживаются форматы FFmpeg, включая WAV, MP3, M4A, OGG, FLAC и видео с аудиодорожкой. Необязательный `--progress` печатает стадию, процент и обработанное время в stderr. Проверка отмены:
+
+```bash
+./build/Release/TinyASRAsrSmoke long.mp3 --language ru --cancel-after 0.2
+# Ожидаемый код выхода: 130
+```
+
+Дополнительные параметры `--models-dir`, `--ffmpeg`, `--ffprobe`, `--no-paragraphs`, `--title`, `--description`, `--caption` и `--context-score` перечислены в `--help`.
+
+Для сравнения с существующим CLI при тех же параметрах:
+
+```bash
+../.venv/bin/python ../transcribe.py /tmp/russian.wav \
+    --language ru --beam 4 --threads 4 --json -o /tmp/cli.json
+./build/Release/TinyASRAsrSmoke /tmp/russian.wav \
+    --language ru --beam 4 --threads 4 > /tmp/cpp.json
+```
+
+Проверки на русском Common Voice sample подтвердили совпадение текста и таймкодов WAV с CLI; auto-режим выбрал русский язык. На этапе 3 дополнительно проверены MP3, M4A, OGG и MP4, отмена ручного/auto-режима, остановившийся FFmpeg, повреждённые данные, видео без аудио и тишина. `ldd` не показывает зависимостей от `libtinyasr.so` или Python, поскольку ASR линкуется статически.
+
+JUCE используется по AGPLv3 в этом AGPL-проекте. Если условия AGPLv3 не подходят для конкретного распространения, может потребоваться коммерческая лицензия JUCE.

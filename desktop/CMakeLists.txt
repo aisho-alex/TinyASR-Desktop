@@ -7,6 +7,8 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
 include(FetchContent)
+find_package(Threads REQUIRED)
+find_program(CARGO_EXECUTABLE cargo REQUIRED)
 
 # JUCE 9.0.7, official Linux release archive.
 FetchContent_Declare(
@@ -16,6 +18,60 @@ FetchContent_Declare(
     DOWNLOAD_EXTRACT_TIMESTAMP TRUE
 )
 FetchContent_MakeAvailable(JUCE)
+
+set(TINYASR_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../tinyasr" CACHE PATH "TinyASR source directory")
+set(TINYASR_STATIC_LIBRARY "${TINYASR_ROOT}/target/release/libtinyasr.a")
+file(GLOB TINYASR_RUST_SOURCES CONFIGURE_DEPENDS "${TINYASR_ROOT}/src/*.rs")
+
+add_custom_command(
+    OUTPUT "${TINYASR_STATIC_LIBRARY}"
+    COMMAND "${CARGO_EXECUTABLE}" build --release --features c-api
+    WORKING_DIRECTORY "${TINYASR_ROOT}"
+    DEPENDS
+        "${TINYASR_ROOT}/Cargo.toml"
+        "${TINYASR_ROOT}/Cargo.lock"
+        ${TINYASR_RUST_SOURCES}
+    COMMENT "Building TinyASR C API (static, release)"
+    VERBATIM
+)
+add_custom_target(tinyasr_native DEPENDS "${TINYASR_STATIC_LIBRARY}")
+
+add_library(tinyasr_static STATIC IMPORTED GLOBAL)
+set_target_properties(tinyasr_static PROPERTIES IMPORTED_LOCATION "${TINYASR_STATIC_LIBRARY}")
+add_dependencies(tinyasr_static tinyasr_native)
+
+add_library(tinyasr_desktop_asr STATIC
+    src/asr/AsrJson.cpp
+    src/asr/AsrModel.cpp
+    src/asr/AsrTypes.cpp
+    src/asr/FileTranscription.cpp
+    src/asr/FileTranscriptionRunner.cpp
+    src/asr/LanguageIdentifier.cpp
+    src/asr/ResourceResolver.cpp
+    src/asr/StreamingSession.cpp
+    src/asr/TranscriptionWorker.cpp
+    src/audio/AudioDecoder.cpp
+    src/audio/Process.cpp
+)
+target_include_directories(tinyasr_desktop_asr
+    PUBLIC
+        src
+        "${TINYASR_ROOT}/include"
+)
+target_compile_definitions(tinyasr_desktop_asr
+    PUBLIC
+        JUCE_USE_CURL=0
+        JUCE_STRICT_REFCOUNTEDPOINTER=1
+)
+target_link_libraries(tinyasr_desktop_asr
+    PUBLIC
+        juce::juce_core
+    PRIVATE
+        tinyasr_static
+        Threads::Threads
+        ${CMAKE_DL_LIBS}
+        m
+)
 
 juce_add_gui_app(TinyASRDesktop
     PRODUCT_NAME "TinyASR Desktop"
@@ -45,8 +101,18 @@ target_compile_definitions(TinyASRDesktop
 
 target_link_libraries(TinyASRDesktop
     PRIVATE
+        tinyasr_desktop_asr
         juce::juce_audio_utils
         juce::juce_gui_extra
+        juce::juce_recommended_config_flags
+        juce::juce_recommended_warning_flags
+)
+
+add_executable(TinyASRAsrSmoke tests/AsrSmoke.cpp)
+target_compile_definitions(TinyASRAsrSmoke PRIVATE JUCE_STRICT_REFCOUNTEDPOINTER=1)
+target_link_libraries(TinyASRAsrSmoke
+    PRIVATE
+        tinyasr_desktop_asr
         juce::juce_recommended_config_flags
         juce::juce_recommended_warning_flags
 )
