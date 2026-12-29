@@ -1,0 +1,13 @@
+diff --git a/Cargo.toml b/Cargo.toml
+index 60332ca..a2d79db 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -11,7 +11,7 @@ include = ["src/**", "include/**", "Cargo.toml", "README.md", "LICENSE", "LICENS
+ readme = "README.md"
+ 
+ [lib]
+-crate-type = ["rlib", "staticlib"]
++crate-type = ["rlib", "staticlib", "cdylib"]
+ 
+ [features]
+ default = ["std"]

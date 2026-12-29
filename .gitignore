@@ -1,0 +1,9 @@
+/.cache/
+/.venv/
+/lib/
+/models/
+/desktop/build/
+/dist/
+__pycache__/
+*.py[cod]
+*.AppImage

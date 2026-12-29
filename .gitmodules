@@ -1,0 +1,4 @@
+[submodule "tinyasr"]
+	path = tinyasr
+	url = https://github.com/dkaraush/tinyasr.git
+	ignore = dirty
