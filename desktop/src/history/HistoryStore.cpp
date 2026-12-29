@@ -1,6 +1,7 @@
 #include "history/HistoryStore.h"
 
 #include "asr/AsrJson.h"
+#include "settings/SettingsStore.h"
 
 #include <sqlite3.h>
 
@@ -9,6 +10,19 @@
 
 namespace desktop::history
 {
+juce::String parametersToJson(const desktop::settings::AppSettings& settings)
+{
+    juce::DynamicObject::Ptr parameters = new juce::DynamicObject();
+    parameters->setProperty("beam", static_cast<int>(settings.beam));
+    parameters->setProperty("threads", static_cast<int>(settings.threads));
+    parameters->setProperty("paragraphs", settings.paragraphs);
+    parameters->setProperty("context_score", settings.contextScore);
+    parameters->setProperty("title", settings.title);
+    parameters->setProperty("description", settings.description);
+    parameters->setProperty("caption", settings.caption);
+    return juce::JSON::toString(juce::var(parameters.get()), true);
+}
+
 namespace
 {
 class Statement final

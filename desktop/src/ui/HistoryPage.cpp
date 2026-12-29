@@ -2,16 +2,6 @@
 
 namespace
 {
-juce::String makeParametersJson(std::uint32_t threads)
-{
-    juce::DynamicObject::Ptr parameters = new juce::DynamicObject();
-    parameters->setProperty("beam", 4);
-    parameters->setProperty("threads", static_cast<int>(threads));
-    parameters->setProperty("paragraphs", true);
-    parameters->setProperty("context_score", 1.5);
-    return juce::JSON::toString(juce::var(parameters.get()), true);
-}
-
 juce::String timestamp(const juce::Time& time)
 {
     return juce::String::formatted("%02d.%02d.%04d %02d:%02d",
@@ -111,7 +101,10 @@ bool HistoryPage::addFileResult(const desktop::asr::TranscriptionResult& result,
     entry.sourceFile = sourceFile;
     entry.sourceName = sourceFile.getFileName();
     entry.durationSeconds = durationSeconds;
-    entry.parametersJson = makeParametersJson(threads);
+    auto currentSettings = settings != nullptr ? settings->load() : desktop::settings::AppSettings {};
+    if (settings == nullptr)
+        currentSettings.threads = threads;
+    entry.parametersJson = desktop::history::parametersToJson(currentSettings);
 
     const auto id = store->add(entry);
     if (! id.has_value())
@@ -133,7 +126,10 @@ bool HistoryPage::addMicrophoneResult(const desktop::asr::TranscriptionResult& r
     entry.source = HistorySource::microphone;
     entry.sourceName = deviceName;
     entry.durationSeconds = durationSeconds;
-    entry.parametersJson = makeParametersJson(threads);
+    auto currentSettings = settings != nullptr ? settings->load() : desktop::settings::AppSettings {};
+    if (settings == nullptr)
+        currentSettings.threads = threads;
+    entry.parametersJson = desktop::history::parametersToJson(currentSettings);
 
     const auto id = store->add(entry);
     if (! id.has_value())

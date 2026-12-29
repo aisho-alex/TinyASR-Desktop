@@ -286,6 +286,8 @@ AppImage запускается автономно на текущем ПК; р�
 
 ## 11. Документация и финальная проверка поставки
 
+**Статус:** выполнен. Корневой и desktop README описывают независимые CLI/Desktop, configure/build/test/package, потоки, автономный AppImage и повторяемые команды. Задокументированы SQLite schema v1, XML-ключи настроек, backup/restore/delete, лицензии и сведения об исходном коде. `package_appimage.sh` теперь записывает desktop revision/state, toolchain и SHA-256 моделей в `dist/build-info.txt`; `SOURCES.md` и copyrights всех bundled Debian/Ubuntu-пакетов включаются в образ, неразрешённая лицензия останавливает упаковку. Исправлено сохранение фактических ASR-настроек в `parameters_json` вместо defaults, добавлен regression test. Build/cache/artifacts отделены от исходников через `.gitignore`. Release tests, санитайзеры, автономные file/microphone smoke, shared-library checks, SHA-256 и Python CLI проверены; итоговая поставка состоит из исходников, документации, скриптов и `dist/TinyASRDesktop-x86_64.AppImage`.
+
 ### Задачи
 
 - Обновить корневой `README.md`: связь CLI и desktop, команды сборки, путь к AppImage.

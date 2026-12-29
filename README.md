@@ -1,6 +1,6 @@
 # Локальный TinyASR
 
-Локальная транскрибация [TelegramMessenger/TinyASR](https://huggingface.co/TelegramMessenger/TinyASR) через официальную Rust/C-библиотеку и Python CLI. Сетевой доступ при транскрибации не нужен.
+Локальная транскрибация [TelegramMessenger/TinyASR](https://huggingface.co/TelegramMessenger/TinyASR) через официальную Rust/C-библиотеку: отдельный Python CLI и автономное C++/JUCE-приложение TinyASR Desktop. Сетевой доступ при транскрибации не нужен.
 
 Установлен языковой пакет **en-ru-uk**: английский, русский и украинский. Инференс INT4 выполняется на CPU; CUDA, PyTorch и GPU не используются.
 
@@ -38,7 +38,7 @@ FFmpeg позволяет передавать WAV, MP3, M4A, OGG, FLAC, а та
 
 ## TinyASR Desktop
 
-В каталоге `desktop/` разрабатывается C++/JUCE-приложение. Детальный план находится в `docs/UI_PLAN.md`; реализованы файловая и микрофонная транскрибация, общий результат, SQLite-история, расширенные настройки, системная тема и локальные горячие клавиши. Smoke-тесты работают без Python.
+В каталоге `desktop/` находится готовое C++/JUCE-приложение: файловая и микрофонная транскрибация, общий результат с TXT/JSON-экспортом, SQLite-история, расширенные настройки, системная тема и локальные горячие клавиши. Desktop использует TinyASR C API напрямую: Python, `.venv` и `transcribe.py` в его runtime и AppImage не входят. CLI остаётся самостоятельным инструментом.
 
 ```bash
 ./desktop/build.sh Release
@@ -51,6 +51,14 @@ FFmpeg позволяет передавать WAV, MP3, M4A, OGG, FLAC, а та
 # Можно сразу открыть файл без native dialog
 ./dist/TinyASRDesktop-x86_64.AppImage --open /путь/к/аудио.mp3
 ```
+
+Зависимости, configure/build/test/package, архитектура потоков, форматы данных и воспроизводимая сборка описаны в [`desktop/README.md`](desktop/README.md). Автоматические и ручные проверки — в [`desktop/TESTING.md`](desktop/TESTING.md). Готовый образ и его метаданные находятся в `dist/`:
+
+- `TinyASRDesktop-x86_64.AppImage` — исполняемый автономный образ Linux x86_64;
+- `SHA256SUMS.txt` — контрольная сумма, проверяется командой `cd dist && sha256sum -c SHA256SUMS.txt`;
+- `build-info.txt` — ревизии, версии инструментов и SHA-256 встроенных моделей.
+
+История и настройки пользователя по умолчанию находятся соответственно в `~/.local/share/TinyASR/` и `~/.config/TinyASR/`; резервное копирование и удаление описаны в desktop-документации.
 
 ## Структура
 

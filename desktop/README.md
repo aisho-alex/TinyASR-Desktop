@@ -1,14 +1,14 @@
-# TinyASR Desktop — developer build
+# TinyASR Desktop
 
-C++/JUCE-приложение разрабатывается по плану [`docs/UI_PLAN.md`](../docs/UI_PLAN.md). Выполнены этапы 1–10: главное окно, C++-интеграция TinyASR, FFmpeg worker, разделы «Файл» и «Микрофон», общий результат, SQLite-история, настройки, системная тема, горячие клавиши, автономный AppImage и комплексная стабилизация.
+Готовое локальное C++/JUCE-приложение и его developer build. Выполнены все этапы [`docs/UI_PLAN.md`](../docs/UI_PLAN.md): C++-интеграция TinyASR, FFmpeg worker, разделы «Файл» и «Микрофон», общий результат, SQLite-история, настройки, системная тема, горячие клавиши, автономный AppImage, комплексная стабилизация и финальная проверка поставки.
 
 ## Требования сборки
 
 - Linux x86_64;
-- C++20 compiler, CMake 3.22+, Ninja, Git;
+- C++20 compiler, CMake 3.22+, Ninja, Git, pkg-config;
 - Rust/Cargo для сборки TinyASR;
 - FFmpeg и FFprobe в `PATH` для developer build;
-- development-пакеты ALSA, X11, Xext, Xinerama, Xrandr, Xcursor, Xi, FreeType, Fontconfig и OpenGL.
+- development-пакеты SQLite3, ALSA, X11, Xext, Xinerama, Xrandr, Xcursor, Xi, FreeType, Fontconfig и OpenGL.
 
 JUCE 9.0.7 автоматически скачивается CMake в `desktop/build/<тип>/_deps/`. URL и SHA-256 архива зафиксированы в `CMakeLists.txt`. TinyASR собирается из соседнего submodule `tinyasr/` командой Cargo с флагом `c-api`; в исполняемые файлы линкуется статическая Release-библиотека `target/release/libtinyasr.a`.
 
@@ -25,6 +25,13 @@ Debug-сборка:
 ```bash
 ./build.sh Debug
 ./run.sh Debug
+```
+
+`build.sh` выполняет стандартные команды, которые можно использовать и напрямую:
+
+```bash
+cmake -S . -B build/Release -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build build/Release --parallel
 ```
 
 Первый запуск сборки требует сети для загрузки JUCE. Повторная сборка использует уже распакованные исходники. Существующий Python CLI в корне проекта не требуется для desktop-приложения и его smoke-теста.
@@ -92,7 +99,7 @@ Debug-сборка:
 - Записываются ID, дата, источник, имя/путь, язык, вероятность, длительность, параметры, текст и полный JSON. Аудиофайлы и PCM в историю не копируются.
 - Поиск по тексту/имени и фильтры источника, языка и периода выполняются параметризованными SQL-запросами. Есть удаление выбранной записи и полная очистка с asynchronous confirmation dialog.
 - Повреждённая или недоступная БД приводит к предупреждению в «Истории», но не мешает распознаванию. Уведомление файла/микрофона в этом случае явно сообщает, что результат не сохранён.
-- Резервное копирование: при закрытом приложении скопировать `history.sqlite3` (и актуальные `-wal`/`-shm`, если они есть). Удаление этих файлов сбрасывает историю. Настройки находятся отдельно в `~/.config/TinyASR/settings.properties`.
+- Формат БД, резервное копирование и удаление описаны ниже в разделе «Данные пользователя».
 - Проверка backend без Python и модели ASR:
 
 ```bash
@@ -100,6 +107,45 @@ Debug-сборка:
 ```
 
 Проверены перезапуск с сохранением записей, поиск, фильтры, удаление, очистка, микрофонный источник и повреждённая БД.
+
+## Данные пользователя
+
+### История
+
+Файл `~/.local/share/TinyASR/history.sqlite3` — обычная SQLite 3 база в WAL-режиме, схема `PRAGMA user_version=1`. Таблица `transcriptions` содержит:
+
+| Поле | Содержимое |
+|---|---|
+| `id`, `created_at_ms` | AUTOINCREMENT ID и Unix-время в миллисекундах |
+| `source`, `name`, `path` | `file`/`microphone`, отображаемое имя и исходный путь без копии аудио |
+| `language`, `language_probability`, `duration_seconds` | язык, optional auto probability и длительность |
+| `parameters_json` | фактические `beam`, `threads`, `paragraphs`, `context_score`, `title`, `description`, `caption` на момент задачи |
+| `text` | читаемый текст для поиска и списка |
+| `result_json` | JSON с `language`, `language_probability`, `text` и массивом `words`; каждое слово содержит `text`, `start`, `end` и optional `join` |
+
+Для согласованной резервной копии сначала полностью закройте приложение, затем скопируйте БД. Можно использовать SQLite online backup даже при наличии WAL:
+
+```bash
+mkdir -p "$HOME/backup"
+sqlite3 ~/.local/share/TinyASR/history.sqlite3 \
+  ".backup '$HOME/backup/tinyasr-history.sqlite3'"
+cp ~/.config/TinyASR/settings.properties "$HOME/backup/tinyasr-settings.properties"
+```
+
+Если `sqlite3` CLI не установлен, при закрытом приложении достаточно скопировать `history.sqlite3` и существующие `history.sqlite3-wal`/`history.sqlite3-shm`. Восстановление выполняется обратным копированием при закрытом приложении.
+
+Для полного удаления истории и настроек после выхода из приложения:
+
+```bash
+rm -f ~/.local/share/TinyASR/history.sqlite3{,-wal,-shm}
+rm -f ~/.config/TinyASR/settings.properties
+```
+
+Эти команды не удаляют исходные аудиофайлы и экспортированные TXT/JSON. Переменные `TINYASR_HISTORY_FILE` и `TINYASR_SETTINGS_FILE` позволяют использовать другие пути для тестов или переносимого профиля.
+
+### Настройки
+
+`~/.config/TinyASR/settings.properties` — XML JUCE `PropertiesFile`, текстовый UTF-8 файл с элементами `<VALUE name="…" val="…"/>`. ASR-ключи: `asr.beam`, `asr.threads`, `asr.paragraphs`, `context.score`, `context.title`, `context.description`, `context.caption`. UI-ключи: `window.width`, `window.height`, `ui.tab`, `file.language`, `microphone.language`, `microphone.device`, `history.source`, `history.language`, `history.period`, `result.viewMode`. Некорректные значения заменяются безопасными defaults при чтении; ручное редактирование следует выполнять при закрытом приложении.
 
 ## Настройки, тема и горячие клавиши
 
@@ -122,9 +168,11 @@ Debug-сборка:
 
 - `../dist/TinyASRDesktop-x86_64.AppImage` — автономный образ для Linux x86_64;
 - `../dist/SHA256SUMS.txt` — контрольная сумма;
-- `../dist/build-info.txt` — версии JUCE, TinyASR, FFmpeg, appimagetool и состав моделей.
+- `../dist/build-info.txt` — desktop revision/state, build platform, compiler/CMake/Rust, версии JUCE, TinyASR, FFmpeg, appimagetool и SHA-256 каждой модели.
 
 В AppDir входят `TinyASRDesktop`, FFmpeg/FFprobe, четыре несжатые модели, необходимые shared libraries, X11/GTK, ALSA/SPA plugins, значок, `.desktop`, AppStream metadata и лицензии. Python, `.venv`, исходные `.gz` и абсолютные пути к проекту не включаются. `AppRun` задаёт относительные `LD_LIBRARY_PATH`, `ALSA_PLUGIN_DIR`, `SPA_PLUGIN_DIR` и пути к встроенным FFmpeg.
+
+`usr/share/licenses/` содержит лицензии приложения/TinyASR/JUCE/FFmpeg, copyright каждого bundled system package, `bundled-packages.txt` и `SOURCES.md`. Resolver учитывает usrmerge `/lib` ↔ `/usr/lib`, alternatives и ALSA/SPA plugins; если copyright какого-либо bundled-файла не найден, упаковка завершается ошибкой, а не создаёт неполную поставку.
 
 Для packaging дополнительно нужны `curl`, `dpkg-query`, `ldd`, ImageMagick `convert` и `appimagetool`; последний скачивается в `build/tools/` с проверкой зафиксированного SHA-256.
 
@@ -181,4 +229,34 @@ CTest включает unit-тесты текста/JSON/таймкодов/stre
 
 Проверки на русском Common Voice sample подтвердили совпадение текста и таймкодов WAV с CLI; auto-режим выбрал русский язык. На этапе 3 дополнительно проверены MP3, M4A, OGG и MP4, отмена ручного/auto-режима, остановившийся FFmpeg, повреждённые данные, видео без аудио и тишина. `ldd` не показывает зависимостей от `libtinyasr.so` или Python, поскольку ASR линкуется статически.
 
-JUCE используется по AGPLv3 в этом AGPL-проекте. Если условия AGPLv3 не подходят для конкретного распространения, может потребоваться коммерческая лицензия JUCE.
+## Воспроизводимая сборка и финальная поставка
+
+Из корня исходного пакета:
+
+```bash
+git submodule update --init tinyasr
+./desktop/build.sh Release
+./desktop/test.sh Release
+./desktop/package_appimage.sh Release
+(cd dist && sha256sum -c SHA256SUMS.txt)
+.venv/bin/python transcribe.py --help >/dev/null
+```
+
+Для полного speech integration перед build передаются `TINYASR_TEST_RUSSIAN`/`TINYASR_TEST_ENGLISH`, как показано выше. Проверка shared libraries:
+
+```bash
+LD_LIBRARY_PATH="desktop/build/AppDir/usr/lib" \
+  ldd desktop/build/AppDir/usr/bin/TinyASRDesktop | grep 'not found' && exit 1
+LD_LIBRARY_PATH="desktop/build/AppDir/usr/lib" \
+  ldd desktop/build/AppDir/usr/bin/ffmpeg | grep 'not found' && exit 1
+```
+
+Процедура повторяема на одном build host, но не заявляется как bit-for-bit reproducible на разных ОС: FFmpeg и shared libraries берутся из системных Ubuntu-пакетов, а AppImageKit/mksquashfs может сохранять метаданные сборки. Точные версии и hashes фиксируются в `dist/build-info.txt`; JUCE и appimagetool скачиваются только при совпадении зафиксированных SHA-256.
+
+Все generated/cache-каталоги отделены от исходников и моделей: `desktop/build/`, `dist/`, `.cache/`, `.venv/`, `models/`, `tinyasr/target/` и Python bytecode перечислены в `.gitignore` (Rust target также игнорируется submodule). В Git не входят AppImage, `.so`, `.a`, `.o`, `.venv`, build trees или test databases. Developer `models/` используется только сборкой/упаковкой; runtime AppImage читает собственный `usr/share/tinyasr-desktop/models/`.
+
+Финальный smoke-test включает Release/ASan/UBSan/TSan tests, запуск AppImage вне проекта при скрытом developer `models/`, файловую и микрофонную записи в SQLite, отсутствие missing libraries и `.gz`/`.venv`, проверку SHA-256 и запуск старого Python CLI. Результаты и UI checklist зафиксированы в [`TESTING.md`](TESTING.md).
+
+## Лицензии
+
+Основной текст — [`NOTICE.md`](../NOTICE.md). Проект использует AGPL-3.0-or-later; TinyASR и его модели — GPL-3.0-or-later с exception, JUCE — AGPLv3 либо коммерческую лицензию, Silero VAD — MIT, SQLite — public domain. FFmpeg в текущей Ubuntu-сборке содержит GPL-компоненты; лицензии ALSA/PipeWire/GTK/X11 и остальных библиотек сохраняются отдельно. Все package copyrights и `SOURCES.md` входят в AppImage. Если условия AGPLv3 не подходят для конкретного распространения, требуется отдельная проверка лицензий и может потребоваться коммерческая лицензия JUCE.

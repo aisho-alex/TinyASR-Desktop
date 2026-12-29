@@ -9,6 +9,11 @@
 struct sqlite3;
 struct sqlite3_stmt;
 
+namespace desktop::settings
+{
+struct AppSettings;
+}
+
 namespace desktop::history
 {
 enum class Source
@@ -16,6 +21,8 @@ enum class Source
     file,
     microphone
 };
+
+juce::String parametersToJson(const desktop::settings::AppSettings& settings);
 
 struct Record
 {

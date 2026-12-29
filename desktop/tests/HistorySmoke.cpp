@@ -1,7 +1,9 @@
 #include "history/HistoryStore.h"
+#include "settings/SettingsStore.h"
 
 #include <sqlite3.h>
 
+#include <cmath>
 #include <iostream>
 
 namespace
@@ -58,6 +60,24 @@ int main(int argc, char** argv)
 {
     try
     {
+        desktop::settings::AppSettings actualSettings;
+        actualSettings.beam = 2;
+        actualSettings.threads = 3;
+        actualSettings.paragraphs = false;
+        actualSettings.contextScore = 2.25F;
+        actualSettings.title = juce::String(u8"Название");
+        actualSettings.description = "description";
+        actualSettings.caption = "caption";
+        const auto parameters = juce::JSON::parse(parametersToJson(actualSettings));
+        require(static_cast<int>(parameters.getProperty("beam", 0)) == 2
+                    && static_cast<int>(parameters.getProperty("threads", 0)) == 3
+                    && ! static_cast<bool>(parameters.getProperty("paragraphs", true))
+                    && std::abs(static_cast<double>(parameters.getProperty("context_score", 0.0)) - 2.25) < 1.0e-6
+                    && parameters.getProperty("title", {}).toString() == actualSettings.title
+                    && parameters.getProperty("description", {}).toString() == actualSettings.description
+                    && parameters.getProperty("caption", {}).toString() == actualSettings.caption,
+                "Фактические ASR-настройки не сохраняются в parameters_json");
+
         const auto database = juce::File::getCurrentWorkingDirectory().getChildFile(
             argc > 1 ? argv[1] : "/tmp/opencode/tinyasr-history-smoke.sqlite3");
         removeDatabase(database);

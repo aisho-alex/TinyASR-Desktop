@@ -43,13 +43,27 @@ cp "$ROOT/models/en-ru-uk.tzf" \
    "$ROOT/models/tinylid.bin" \
    "$APPDIR/usr/share/tinyasr-desktop/models/"
 
+LICENSE_DIR="$APPDIR/usr/share/licenses"
+LICENSE_MANIFEST="$DESKTOP/build/AppDir-packages.txt"
+LICENSE_ERRORS="$DESKTOP/build/AppDir-license-errors.txt"
+: > "$LICENSE_MANIFEST"
+: > "$LICENSE_ERRORS"
+
 copy_package_license() {
-    local source="$1" package
-    package="$(dpkg-query -S "$source" 2>/dev/null || true)"
-    package="${package%%:*}"
-    if [[ -n "$package" && -f "/usr/share/doc/$package/copyright" ]]; then
-        cp "/usr/share/doc/$package/copyright" "$APPDIR/usr/share/licenses/$package.copyright"
-    fi
+    local source="$1" candidate query package canonical
+    canonical="$(readlink -f "$source")"
+    for candidate in "$source" "/usr$source" "$canonical" "/usr$canonical"; do
+        [[ "$candidate" == /usr/* ]] || continue
+        query="$(dpkg-query -S "$candidate" 2>/dev/null || true)"
+        query="${query%%$'\n'*}"
+        package="${query%%:*}"
+        if [[ -n "$package" && -f "/usr/share/doc/$package/copyright" ]]; then
+            cp "/usr/share/doc/$package/copyright" "$LICENSE_DIR/$package.copyright"
+            printf '%s %s\n' "$package" "$source" >> "$LICENSE_MANIFEST"
+            return 0
+        fi
+    done
+    printf '%s\n' "$source" >> "$LICENSE_ERRORS"
 }
 
 declare -A COPIED_LIBRARIES=()
@@ -68,7 +82,9 @@ copy_library() {
     COPIED_LIBRARIES[$base]=1
 
     cp -L "$source" "$APPDIR/usr/lib/$base"
-    copy_package_license "$source"
+    if [[ "$source" == /lib/* || "$source" == /usr/* ]]; then
+        copy_package_license "$source"
+    fi
 
     while read -r name arrow target rest; do
         if [[ "$arrow" == "=>" && "$target" == /* ]]; then
@@ -102,9 +118,21 @@ fi
 if [[ -d /usr/lib/x86_64-linux-gnu/spa-0.2 ]]; then
     cp -a /usr/lib/x86_64-linux-gnu/spa-0.2 "$APPDIR/usr/lib/spa-0.2"
 fi
+while IFS= read -r -d '' plugin; do
+    copy_package_license "$plugin"
+done < <(find /usr/lib/x86_64-linux-gnu/alsa-lib /usr/lib/x86_64-linux-gnu/spa-0.2 -type f -print0 2>/dev/null)
+
+sort -u "$LICENSE_MANIFEST" -o "$LICENSE_MANIFEST"
+cp "$LICENSE_MANIFEST" "$LICENSE_DIR/bundled-packages.txt"
+if [[ -s "$LICENSE_ERRORS" ]]; then
+    echo "Не удалось найти copyright для bundled-файлов:" >&2
+    sort -u "$LICENSE_ERRORS" >&2
+    exit 1
+fi
 
 cp "$ROOT/LICENSE" "$APPDIR/usr/share/licenses/TinyASRDesktop.AGPL-3.0.txt"
 cp "$ROOT/NOTICE.md" "$APPDIR/usr/share/licenses/NOTICE.md"
+cp "$DESKTOP/packaging/SOURCES.md" "$APPDIR/usr/share/licenses/SOURCES.md"
 cp "$ROOT/tinyasr/LICENSE" "$APPDIR/usr/share/licenses/TinyASR.GPL-3.0.txt"
 cp "$ROOT/tinyasr/LICENSE-EXCEPTION.md" "$APPDIR/usr/share/licenses/TinyASR.LICENSE-EXCEPTION.md"
 cp "$DESKTOP/build/$BUILD_TYPE/_deps/juce-src/LICENSE.md" "$APPDIR/usr/share/licenses/JUCE.LICENSE.md"
@@ -132,13 +160,30 @@ chmod +x "$OUTPUT"
     sha256sum "TinyASRDesktop-x86_64.AppImage" > SHA256SUMS.txt
 )
 
+SOURCE_STATE=clean
+if [[ -n "$(git -C "$ROOT" status --porcelain --untracked-files=no)" ]]; then
+    SOURCE_STATE=modified
+fi
 {
     echo "AppImage: $(basename "$OUTPUT")"
+    echo "Desktop source revision: $(git -C "$ROOT" rev-parse HEAD)"
+    echo "Desktop source state: $SOURCE_STATE"
+    echo "Build platform: $(. /etc/os-release && echo "$PRETTY_NAME") x86_64"
+    echo "Compiler: $(${CXX:-c++} --version | sed -n '1p')"
+    echo "Rust: $(rustc --version)"
+    echo "CMake: $(cmake --version | sed -n '1p')"
     echo "JUCE: 9.0.7"
+    echo "JUCE archive SHA-256: f8f2f39c104f364e51a2e84eb66423e07cbb94bcf068a8b5c67aeb227108980b"
     echo "TinyASR submodule: $(git -C "$ROOT" submodule status tinyasr | awk '{print $1}')"
+    echo "TinyASR local patch: patches/tinyasr-cdylib.patch (Python CLI cdylib only)"
     echo "FFmpeg: $(ffmpeg -version | sed -n '1p')"
+    echo "FFmpeg package: $(dpkg-query -W -f='${Package}=${Version}' ffmpeg)"
     echo "appimagetool SHA-256: $TOOL_SHA256"
+    echo "Bundled package copyrights: $(find "$APPDIR/usr/share/licenses" -maxdepth 1 -name '*.copyright' | wc -l)"
     echo "Models: en-ru-uk.tzf, silero_vad.onnx, tinypar.tpar, tinylid.bin (uncompressed, no .gz)"
+    for model in en-ru-uk.tzf silero_vad.onnx tinypar.tpar tinylid.bin; do
+        echo "Model SHA-256 $model: $(sha256sum "$ROOT/models/$model" | awk '{print $1}')"
+    done
 } > "$DIST/build-info.txt"
 
 echo "Готово: $OUTPUT"
