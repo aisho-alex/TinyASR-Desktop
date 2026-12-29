@@ -14,8 +14,8 @@ public:
     FilePage(std::shared_ptr<desktop::asr::AsrModel> model, const juce::String& initialError);
     ~FilePage() override;
 
-    std::function<void(const desktop::asr::TranscriptionResult&, const juce::File&,
-                       std::optional<double>)> onTranscriptionCompleted;
+    std::function<bool(const desktop::asr::TranscriptionResult&, const juce::File&,
+                       std::optional<double>, std::uint32_t)> onTranscriptionCompleted;
 
     void resized() override;
     bool isInterestedInFileDrag(const juce::StringArray& files) override;

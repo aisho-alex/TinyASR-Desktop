@@ -100,6 +100,26 @@ std::vector<Word> parseWordsJson(const char* json)
     return parseWordArray(parseJson(json), "результат");
 }
 
+TranscriptionResult parseTranscriptionResultJson(const char* json)
+{
+    const auto parsed = parseJson(json);
+    const auto* object = parsed.getDynamicObject();
+    if (object == nullptr)
+        throw AsrError("Результат TinyASR должен быть JSON-объектом");
+
+    TranscriptionResult result;
+    const auto language = object->getProperty("language");
+    const auto text = object->getProperty("text");
+    if (! language.isString() || ! text.isString())
+        throw AsrError("В JSON результата нет строковых полей language/text");
+
+    result.language = language.toString().toStdString();
+    result.languageProbability = optionalNumber(*object, "language_probability");
+    result.text = text.toString().toStdString();
+    result.words = parseWordArray(object->getProperty("words"), "words");
+    return result;
+}
+
 std::vector<StreamingEvent> parseStreamingEventsJson(const char* json)
 {
     const auto parsed = parseJson(json);

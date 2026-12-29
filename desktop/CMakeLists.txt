@@ -8,6 +8,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 include(FetchContent)
 find_package(Threads REQUIRED)
+find_package(SQLite3 REQUIRED)
 find_program(CARGO_EXECUTABLE cargo REQUIRED)
 
 # JUCE 9.0.7, official Linux release archive.
@@ -54,6 +55,7 @@ add_library(tinyasr_desktop_asr STATIC
     src/audio/AudioDecoder.cpp
     src/audio/MicrophoneTranscriber.cpp
     src/audio/Process.cpp
+    src/history/HistoryStore.cpp
 )
 target_include_directories(tinyasr_desktop_asr
     PUBLIC
@@ -72,6 +74,7 @@ target_link_libraries(tinyasr_desktop_asr
         juce::juce_audio_devices
     PRIVATE
         tinyasr_static
+        SQLite::SQLite3
         Threads::Threads
         ${CMAKE_DL_LIBS}
         m
@@ -128,6 +131,15 @@ target_link_libraries(TinyASRAsrSmoke
 add_executable(TinyASRStreamingSmoke tests/StreamingSmoke.cpp)
 target_compile_definitions(TinyASRStreamingSmoke PRIVATE JUCE_STRICT_REFCOUNTEDPOINTER=1)
 target_link_libraries(TinyASRStreamingSmoke
+    PRIVATE
+        tinyasr_desktop_asr
+        juce::juce_recommended_config_flags
+        juce::juce_recommended_warning_flags
+)
+
+add_executable(TinyASRHistorySmoke tests/HistorySmoke.cpp)
+target_compile_definitions(TinyASRHistorySmoke PRIVATE JUCE_STRICT_REFCOUNTEDPOINTER=1)
+target_link_libraries(TinyASRHistorySmoke
     PRIVATE
         tinyasr_desktop_asr
         juce::juce_recommended_config_flags

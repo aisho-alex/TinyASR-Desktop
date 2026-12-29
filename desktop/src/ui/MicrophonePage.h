@@ -10,7 +10,8 @@ public:
     MicrophonePage(std::shared_ptr<desktop::asr::AsrModel> model, const juce::String& initialError);
     ~MicrophonePage() override;
 
-    std::function<void(const desktop::asr::TranscriptionResult&, const juce::String&, double)> onTranscriptionCompleted;
+    std::function<bool(const desktop::asr::TranscriptionResult&, const juce::String&, double,
+                       std::uint32_t)> onTranscriptionCompleted;
 
     void resized() override;
 

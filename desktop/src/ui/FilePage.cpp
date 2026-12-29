@@ -350,9 +350,13 @@ void FilePage::handleFinished(desktop::asr::TranscriptionOutcome outcome)
             progressValue = 1.0;
             statusLabel.setText(juce::String(u8"Готово"), juce::dontSendNotification);
             resultView.showResult(*outcome.result, juce::String(u8"Файл"), selectedFile.getFileName(), totalDuration);
-            showNotification(juce::String(u8"Готово. Результат добавлен в историю."));
+            auto historySaved = true;
             if (onTranscriptionCompleted)
-                onTranscriptionCompleted(*outcome.result, selectedFile, totalDuration);
+                historySaved = onTranscriptionCompleted(*outcome.result, selectedFile, totalDuration,
+                                                        model->getThreadCount());
+            showNotification(historySaved ? juce::String(u8"Готово. Результат добавлен в историю.")
+                                          : juce::String(u8"Готово, но история недоступна."),
+                             ! historySaved);
             break;
         }
         case desktop::asr::TranscriptionCompletion::cancelled:

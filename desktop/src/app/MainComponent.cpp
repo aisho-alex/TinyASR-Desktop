@@ -25,17 +25,17 @@ MainComponent::MainComponent()
     auto* filePage = new FilePage(model, modelError);
     filePage->onTranscriptionCompleted =
         [historyPage](const desktop::asr::TranscriptionResult& result, const juce::File& sourceFile,
-                      std::optional<double> duration)
+                      std::optional<double> duration, std::uint32_t threads)
         {
-            historyPage->addFileResult(result, sourceFile, duration);
+            return historyPage->addFileResult(result, sourceFile, duration, threads);
         };
 
     auto* microphonePage = new MicrophonePage(model, modelError);
     microphonePage->onTranscriptionCompleted =
         [historyPage](const desktop::asr::TranscriptionResult& result, const juce::String& deviceName,
-                      double duration)
+                      double duration, std::uint32_t threads)
         {
-            historyPage->addMicrophoneResult(result, deviceName, duration);
+            return historyPage->addMicrophoneResult(result, deviceName, duration, threads);
         };
 
     const auto background = getLookAndFeel().findColour(juce::ResizableWindow::backgroundColourId);

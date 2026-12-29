@@ -329,8 +329,10 @@ void MicrophonePage::handleFinished(desktop::audio::MicrophoneOutcome outcome)
             committedWords = outcome.result->words;
             statusLabel.setText(juce::String(u8"Готово"), juce::dontSendNotification);
             resultView.showResult(*outcome.result, juce::String(u8"Микрофон"), deviceCombo.getText(), finalDuration);
-            if (onTranscriptionCompleted)
-                onTranscriptionCompleted(*outcome.result, deviceCombo.getText(), finalDuration);
+            if (onTranscriptionCompleted
+                && ! onTranscriptionCompleted(*outcome.result, deviceCombo.getText(), finalDuration,
+                                              model->getThreadCount()))
+                showError(juce::String(u8"Результат готов, но не сохранён в историю"));
             break;
         case desktop::audio::MicrophoneCompletion::cancelled:
             committedWords.clear();
