@@ -206,6 +206,7 @@ function(tinyasr_add_test_executable target source)
     target_link_libraries(${target}
         PRIVATE
             tinyasr_desktop_asr
+            SQLite::SQLite3
             juce::juce_recommended_config_flags
             juce::juce_recommended_warning_flags
     )
