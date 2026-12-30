@@ -1,5 +1,7 @@
 # Локальный TinyASR
 
+**Русский** | [English](README_EN.md)
+
 Локальная транскрибация [TelegramMessenger/TinyASR](https://huggingface.co/TelegramMessenger/TinyASR) через официальную Rust/C-библиотеку: отдельный Python CLI и автономное C++/JUCE-приложение TinyASR Desktop. Сетевой доступ при транскрибации не нужен.
 
 Установлен языковой пакет **en-ru**: английский и русский. Инференс INT4 выполняется на CPU; CUDA, PyTorch и GPU не используются.
