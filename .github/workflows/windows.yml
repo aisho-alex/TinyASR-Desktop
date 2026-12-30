@@ -92,10 +92,19 @@ jobs:
             $buildExit = 1
           }
           if ($buildExit -ne 0) {
-            $tail = (Get-Content -Tail 160 $log) -join "`n"
+            $lines = Get-Content $log
+            $diagnostics = $lines | Where-Object { $_ -match 'error|FAILED|CMake Error' } | Select-Object -Last 30
+            if (-not $diagnostics) {
+              $diagnostics = $lines | Select-Object -Last 50
+            }
+            foreach ($line in $diagnostics) {
+              $escaped = $line.Replace('%', '%25').Replace("`r", '%0D').Replace("`n", '%0A')
+              Write-Host "::error::$escaped"
+            }
+            $tail = ($lines | Select-Object -Last 160) -join "`n"
             "## Windows build failed`n`nLast compiler output:`n`n``````text`n$tail`n``````" |
               Set-Content -Encoding utf8 $env:GITHUB_STEP_SUMMARY
-            Write-Host "::error::Build failed; see the job summary for compiler diagnostics."
+            Write-Host "::error::Build failed; compiler diagnostics are attached as annotations."
             exit $buildExit
           }
 
