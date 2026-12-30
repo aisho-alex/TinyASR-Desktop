@@ -1,7 +1,7 @@
 # План добавления Windows-сборки TinyASR Desktop
 
 Дата составления: 30.12.2026
-Статус: **Windows en-ru CI подтверждён; выполняется публикация v0.1.0, ручной GUI checklist остаётся открытым**
+Статус: **v0.1.0 с en-ru опубликован и проверен; ручной GUI/WASAPI checklist остаётся открытым**
 Основа: аудит текущих `desktop/CMakeLists.txt`, исходников `desktop/src/`, тестов и сценариев AppImage.
 
 ## Прогресс реализации
@@ -21,7 +21,7 @@
 - [x] На том же run собран Windows ZIP, пройден package smoke из пути с кириллицей/пробелами, source packaging и artifact upload; все обязательные steps успешны.
 - [x] Compact artifacts подтверждены [run 52728857058](https://github.com/aisho-alex/TinyASR-Desktop/actions/runs/52728857058): все обязательные steps успешны, artifact — **133 937 719 байт (~128 МиБ)** вместо ~1,39 ГБ; source ZIP локально — 2,3 МБ.
 - [ ] Выполнить ручной Windows checklist: GUI, WASAPI/микрофон, темы, DPI, native dialogs, offline.
-- [ ] Создать публичный tag Release после Windows validation.
+- [x] Публичный [Release v0.1.0](https://github.com/aisho-alex/TinyASR-Desktop/releases/tag/v0.1.0) создан автоматически: [run 52742781961](https://github.com/aisho-alex/TinyASR-Desktop/actions/runs/52742781961), обе jobs успешны. Windows ZIP скачан из Release, SHA-256 `312c6823…fc5` совпал с checksum file; внутри только `en-ru.tzf` с ожидаемым hash, `en-ru-uk` отсутствует.
 - [x] Реализован настоящий `en-ru`-only пакет для обеих ОС: `tools/subset_tzf.py` удаляет украинскую языковую строку, token block, output/embedding rows и pieces из pinned `en-ru-uk`; итоговый `en-ru.tzf` имеет SHA-256 `7657cf4b…9648`, поддерживает только `en,ru`, отклоняет `uk` и проходит RU/EN auto smoke.
 - [x] En-ru dependency generation, полный Windows CTest и ZIP package smoke подтверждены [run 52738345347](https://github.com/aisho-alex/TinyASR-Desktop/actions/runs/52738345347); artifact — **132 978 029 байт (~127 МиБ)**. Linux CTest **5/5**, Python CLI и AppImage packaging также прошли с `en-ru.tzf`.
 

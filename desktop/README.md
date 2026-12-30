@@ -222,7 +222,7 @@ git tag v0.1.0
 git push origin v0.1.0
 ```
 
-Тег должен совпадать с версией `project(... VERSION ...)` в `desktop/CMakeLists.txt`. Build, CTest и ZIP package smoke подтверждены [CI run 52725788599](https://github.com/aisho-alex/TinyASR-Desktop/actions/runs/52725788599); tag Release и ручной GUI checklist ещё не выполнялись.
+Тег должен совпадать с версией `project(... VERSION ...)` в `desktop/CMakeLists.txt`. [Release v0.1.0](https://github.com/aisho-alex/TinyASR-Desktop/releases/tag/v0.1.0) опубликован автоматически после успешного [CI run 52742781961](https://github.com/aisho-alex/TinyASR-Desktop/actions/runs/52742781961); ручной GUI checklist остаётся открытым.
 
 ## Автоматическое тестирование
 
