@@ -188,6 +188,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $assets = Get-ChildItem -File release | Where-Object { $_.Name -ne 'RELEASE-NOTES.md' } | ForEach-Object { $_.FullName }
-          & gh release create $env:GITHUB_REF_NAME @assets --verify-tag `
-            --title "TinyASR Desktop $env:GITHUB_REF_NAME" --notes-file release/RELEASE-NOTES.md
-          if ($LASTEXITCODE -ne 0) { throw "GitHub Release creation failed" }
+          $output = & gh release create $env:GITHUB_REF_NAME @assets --verify-tag `
+            --repo $env:GITHUB_REPOSITORY --title "TinyASR Desktop $env:GITHUB_REF_NAME" `
+            --notes-file release/RELEASE-NOTES.md 2>&1
+          $output | ForEach-Object { Write-Host $_ }
+          if ($LASTEXITCODE -ne 0) {
+            $message = ($output | Select-Object -Last 10) -join ' '
+            $escaped = $message.Replace('%', '%25').Replace("`r", '%0D').Replace("`n", '%0A')
+            Write-Host "::error::GitHub Release creation failed: $escaped"
+            exit $LASTEXITCODE
+          }
