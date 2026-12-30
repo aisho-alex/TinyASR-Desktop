@@ -1,7 +1,7 @@
 # План добавления Windows-сборки TinyASR Desktop
 
 Дата составления: 30.12.2026
-Статус: **Windows build, CTest и ZIP package smoke подтверждены CI; остаются artifact-size validation, ручной GUI checklist, Release и en-ru**
+Статус: **Windows build, CTest, ZIP package smoke и compact artifacts подтверждены CI; остаются ручной GUI checklist, Release и en-ru**
 Основа: аудит текущих `desktop/CMakeLists.txt`, исходников `desktop/src/`, тестов и сценариев AppImage.
 
 ## Прогресс реализации
@@ -19,7 +19,7 @@
 - [x] Независимый read-only audit выявил 10 конкретных проблем; все исправлены и повторно проверены. Последний Debug CRT blocker закрыт явным ограничением Windows `Release`.
 - [x] Фактически собраны MSVC/Rust targets и пройден полный CTest на `windows-2022`: [run 52725788599](https://github.com/aisho-alex/TinyASR-Desktop/actions/runs/52725788599), commit `1483320`.
 - [x] На том же run собран Windows ZIP, пройден package smoke из пути с кириллицей/пробелами, source packaging и artifact upload; все обязательные steps успешны.
-- [ ] Подтвердить compact artifacts после исключения 1,3 ГБ upstream binary model packs из source ZIP; локально размер уменьшен до 2,3 МБ.
+- [x] Compact artifacts подтверждены [run 52728857058](https://github.com/aisho-alex/TinyASR-Desktop/actions/runs/52728857058): все обязательные steps успешны, artifact — **133 937 719 байт (~128 МиБ)** вместо ~1,39 ГБ; source ZIP локально — 2,3 МБ.
 - [ ] Выполнить ручной Windows checklist: GUI, WASAPI/микрофон, темы, DPI, native dialogs, offline.
 - [ ] Создать публичный tag Release после Windows validation.
 - [ ] Реализовать запрошенный `en-ru`-only пакет для обеих ОС: **upstream `en-ru.tzf.gz` отсутствует**, поэтому переименование `en-ru-uk` не засчитывается как решение.
