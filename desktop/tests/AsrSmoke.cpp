@@ -36,10 +36,10 @@ void printUsage(const char* executable)
 {
     std::cout << "Использование: " << executable << " INPUT [параметры]\n"
               << "  INPUT                   Аудио или видео, поддерживаемое FFmpeg\n"
-              << "  --models-dir PATH       Каталог en-ru-uk.tzf и вспомогательных моделей\n"
+              << "  --models-dir PATH       Каталог en-ru.tzf и вспомогательных моделей\n"
               << "  --ffmpeg PATH           Явный путь к FFmpeg\n"
               << "  --ffprobe PATH          Явный путь к FFprobe\n"
-              << "  --language auto|en|ru|uk (по умолчанию auto)\n"
+              << "  --language auto|en|ru (по умолчанию auto)\n"
               << "  --expect-language CODE  Проверить язык результата для integration test\n"
               << "  --expect-text TEXT      Проверить подстроку результата для integration test\n"
               << "  --beam N                Ширина beam search (по умолчанию 4)\n"

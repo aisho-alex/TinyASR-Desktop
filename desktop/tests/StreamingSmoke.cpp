@@ -42,7 +42,7 @@ Options parseOptions(int argc, char** argv)
         if (argument == "--help" || argument == "-h")
         {
             std::cout << "Использование: " << argv[0]
-                      << " INPUT [--language auto|en|ru|uk] [--beam N] [--threads N]"
+                      << " INPUT [--language auto|en|ru] [--beam N] [--threads N]"
                          " [--models-dir PATH] [--no-paragraphs] [--events]"
                          " [--expect-language CODE] [--expect-text TEXT]\n";
             std::exit(0);

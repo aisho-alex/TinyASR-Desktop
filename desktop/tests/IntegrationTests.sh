@@ -22,7 +22,7 @@ LIFECYCLE="$BUILD_DIR/TinyASRWorkerLifecycleSmoke"
 for executable in "$ASR" "$STREAMING" "$MEDIA" "$LIFECYCLE"; do
     [[ -x "$executable" ]] || { echo "Не найден тестовый executable: $executable" >&2; exit 1; }
 done
-for input in "$RUSSIAN" "$ENGLISH" "$MODELS/en-ru-uk.tzf"; do
+for input in "$RUSSIAN" "$ENGLISH" "$MODELS/en-ru.tzf"; do
     [[ -f "$input" ]] || { echo "Не найден integration fixture: $input" >&2; exit 1; }
 done
 

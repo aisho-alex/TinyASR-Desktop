@@ -6,7 +6,7 @@ namespace
 {
 bool hasCoreResources(const juce::File& directory)
 {
-    return directory.getChildFile("en-ru-uk.tzf").existsAsFile()
+    return directory.getChildFile("en-ru.tzf").existsAsFile()
         && directory.getChildFile("silero_vad.onnx").existsAsFile();
 }
 
@@ -20,7 +20,7 @@ void validateFile(const juce::File& file, const char* description)
 ModelResources ResourceResolver::fromDirectory(const juce::File& directory)
 {
     return {
-        directory.getChildFile("en-ru-uk.tzf"),
+        directory.getChildFile("en-ru.tzf"),
         directory.getChildFile("silero_vad.onnx"),
         directory.getChildFile("tinypar.tpar"),
         directory.getChildFile("tinylid.bin")

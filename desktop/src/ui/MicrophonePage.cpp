@@ -8,8 +8,6 @@ juce::String languageName(const std::string& code)
         return juce::String(u8"Русский");
     if (code == "en")
         return juce::String(u8"Английский");
-    if (code == "uk")
-        return juce::String(u8"Украинский");
     return juce::String::fromUTF8(code.c_str());
 }
 

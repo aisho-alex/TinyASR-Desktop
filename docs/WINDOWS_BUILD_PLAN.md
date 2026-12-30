@@ -1,7 +1,7 @@
 # План добавления Windows-сборки TinyASR Desktop
 
 Дата составления: 30.12.2026
-Статус: **Windows build, CTest, ZIP package smoke и compact artifacts подтверждены CI; остаются ручной GUI checklist, Release и en-ru**
+Статус: **Windows CI и настоящая en-ru модель реализованы; остаются en-ru CI/package validation, ручной GUI checklist и Release**
 Основа: аудит текущих `desktop/CMakeLists.txt`, исходников `desktop/src/`, тестов и сценариев AppImage.
 
 ## Прогресс реализации
@@ -22,7 +22,8 @@
 - [x] Compact artifacts подтверждены [run 52728857058](https://github.com/aisho-alex/TinyASR-Desktop/actions/runs/52728857058): все обязательные steps успешны, artifact — **133 937 719 байт (~128 МиБ)** вместо ~1,39 ГБ; source ZIP локально — 2,3 МБ.
 - [ ] Выполнить ручной Windows checklist: GUI, WASAPI/микрофон, темы, DPI, native dialogs, offline.
 - [ ] Создать публичный tag Release после Windows validation.
-- [ ] Реализовать запрошенный `en-ru`-only пакет для обеих ОС: **upstream `en-ru.tzf.gz` отсутствует**, поэтому переименование `en-ru-uk` не засчитывается как решение.
+- [x] Реализован настоящий `en-ru`-only пакет для обеих ОС: `tools/subset_tzf.py` удаляет украинскую языковую строку, token block, output/embedding rows и pieces из pinned `en-ru-uk`; итоговый `en-ru.tzf` имеет SHA-256 `7657cf4b…9648`, поддерживает только `en,ru`, отклоняет `uk` и проходит RU/EN auto smoke.
+- [ ] Подтвердить генерацию `en-ru`, полный CTest и ZIP/AppImage packaging в CI/на чистой поставке перед Release.
 
 ## 1. Цель и результат
 
@@ -53,7 +54,7 @@
 | Toolchain | MSVC 2022, CMake, Rust `x86_64-pc-windows-msvc`; нативная сборка на Windows runner, не cross-compile с Linux |
 | Runner | Явно закреплённый `windows-2022`, а не перемещаемый `windows-latest` |
 | Поставка | Только ZIP, без установщика |
-| Модели | Целевой набор `en-ru` для Windows и Linux; пока заблокирован отсутствием такого upstream-файла, временно используется фактический `en-ru-uk.tzf` |
+| Модели | Настоящий `en-ru` для Windows и Linux, детерминированно генерируемый `tools/subset_tzf.py` из pinned upstream `en-ru-uk`; итоговый SHA-256 зафиксирован |
 | FFmpeg | FFmpeg и FFprobe входят в комплект; выбран gyan.dev static essentials `2026-12-24-git-2e805fa820`, GPLv3 |
 | Релизы | Сборка на PR/main ветках и `workflow_dispatch`; публикация Release автоматически по версионному тегу |
 | Подпись | Authenticode не используется; unsigned статус указывается в build info и release notes |
@@ -194,7 +195,7 @@ TinyASR Desktop/
   ffmpeg.exe
   ffprobe.exe
   models/
-    en-ru-uk.tzf
+    en-ru.tzf
     silero_vad.onnx
     tinypar.tpar
     tinylid.bin
@@ -524,4 +525,4 @@ Windows-сборка считается готовой, когда одновр�
 5. Оставляем ли в Windows-поставке только `en-ru-uk`, как в AppImage, или нужен выбор дополнительных языковых пакетов?
 Только en-ru (и для Linux-сборки так же)
 
-**Блокер по пункту 5:** проверка Hugging Face revision `0b8ad96c026b90e3d47e20fa2b3d7b0c87a68239` показала, что `models/en-ru.tzf.gz` не опубликован (HTTP 404), а `en-ru-uk.tzf.gz` существует. До выбора способа получения настоящей двухъязычной модели поставка и Linux AppImage остаются на `en-ru-uk`; скрытие украинского только в UI не отмечено как выполнение требования.
+**Решение по пункту 5:** поскольку upstream не публикует `en-ru.tzf.gz`, двухъязычная модель создаётся локально/в CI скриптом `tools/subset_tzf.py` по тому же принципу, что upstream `DROP_LANGS`: удаляются украинская `lang_embed` row, token block, vocabulary-sized output/embedding rows и tokenizer pieces. RU/EN quantized weights сохраняются. Результат детерминирован и проверен по SHA-256; это не переименование и не скрытие языка только в UI.

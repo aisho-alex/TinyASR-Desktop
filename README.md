@@ -2,12 +2,12 @@
 
 Локальная транскрибация [TelegramMessenger/TinyASR](https://huggingface.co/TelegramMessenger/TinyASR) через официальную Rust/C-библиотеку: отдельный Python CLI и автономное C++/JUCE-приложение TinyASR Desktop. Сетевой доступ при транскрибации не нужен.
 
-Установлен языковой пакет **en-ru-uk**: английский, русский и украинский. Инференс INT4 выполняется на CPU; CUDA, PyTorch и GPU не используются.
+Установлен языковой пакет **en-ru**: английский и русский. Инференс INT4 выполняется на CPU; CUDA, PyTorch и GPU не используются.
 
 ## Запуск
 
 ```bash
-# Автоматически определить en/ru/uk по первым 30 секундам
+# Автоматически определить en/ru по первым 30 секундам
 .venv/bin/python transcribe.py /путь/к/аудио.mp3
 
 # Явно указать русский язык
@@ -57,7 +57,7 @@ FFmpeg позволяет передавать WAV, MP3, M4A, OGG, FLAC, а та
 Добавлена нативная MSVC/Rust-сборка и упаковка в автономный ZIP. [Windows CI run 52725788599](https://github.com/aisho-alex/TinyASR-Desktop/actions/runs/52725788599) подтвердил build, полный CTest и package smoke; ручной GUI/WASAPI checklist ещё не выполнен.
 
 ```powershell
-# MSVC 2022, CMake, Rust 1.96.0 и 7-Zip должны быть установлены
+# MSVC 2022, CMake, Rust 1.96.0, 7-Zip и Python 3 должны быть установлены
 rustup default 1.96.0
 rustup target add x86_64-pc-windows-msvc
 
@@ -83,7 +83,7 @@ TinyASRDesktop.exe --open C:\путь\к\аудио.mp3
 
 ## Структура
 
-- `models/` — веса `.tzf`, Silero VAD, tinylid и tinypar; исходные `.gz` также сохранены;
+- `models/` — веса `.tzf`, Silero VAD, tinylid и tinypar; `en-ru.tzf` детерминированно создаётся из pinned upstream `en-ru-uk` скриптом `tools/subset_tzf.py`; исходные `.gz` вспомогательных моделей также сохранены;
 - `.venv/` — изолированные Python-зависимости;
 - `tinyasr/` — upstream-submodule официальной Rust-библиотеки;
 - `patches/tinyasr-cdylib.patch` — локальное изменение для сборки `.so`;
@@ -94,7 +94,8 @@ TinyASRDesktop.exe --open C:\путь\к\аудио.mp3
 - `.github/workflows/windows.yml` — Windows build/test/package и автоматический tag Release;
 - `docs/UI_PLAN.md` — детальный план desktop-разработки;
 - `transcribe.py` — CLI на `ctypes` и NumPy;
-- `download_models.sh` — докачка языковых пакетов с Hugging Face;
+- `download_models.sh` — докачка языковых пакетов с Hugging Face и генерация `en-ru`;
+- `tools/subset_tzf.py` — удаление языковых token blocks/rows из TZF без изменения квантованных весов;
 - `requirements.txt` — зафиксированные версии Python-пакетов.
 
 ## Другие языки

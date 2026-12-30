@@ -6,6 +6,6 @@
 - **TinyASR:** https://github.com/dkaraush/tinyasr.git, submodule-ревизия указана в `build-info.txt`. В исходном пакете есть `patches/tinyasr-cdylib.patch`; он добавляет только `cdylib` для отдельного Python CLI и не изменяет алгоритмы статической desktop-библиотеки.
 - **JUCE 9.0.7:** https://github.com/juce-framework/JUCE/releases/download/9.0.7/juce-9.0.7-linux.zip; SHA-256 архива зафиксирован в `desktop/CMakeLists.txt`.
 - **FFmpeg/FFprobe и системные библиотеки:** бинарные пакеты Ubuntu, версии определяет build host. Пакет FFmpeg указан в `build-info.txt`, полный список пакетов — в `usr/share/licenses/bundled-packages.txt`. Исходники получаются из configured Ubuntu source repositories, например `apt-get source ffmpeg` при включённом `deb-src`.
-- **Модели:** `en-ru-uk.tzf`, `silero_vad.onnx`, `tinypar.tpar`, `tinylid.bin`; их SHA-256 и upstream-лицензии сопровождают поставку.
+- **Модели:** `en-ru.tzf`, `silero_vad.onnx`, `tinypar.tpar`, `tinylid.bin`; `en-ru.tzf` создаётся из pinned upstream `en-ru-uk.tzf` через `tools/subset_tzf.py`, а SHA-256 и upstream-лицензии сопровождают поставку.
 
 Файлы `*.copyright`, `JUCE.LICENSE.md`, `TinyASR.GPL-3.0.txt`, `TinyASR.LICENSE-EXCEPTION.md`, `NOTICE.md` и AGPL-текст находятся рядом с этим документом в `usr/share/licenses/`.

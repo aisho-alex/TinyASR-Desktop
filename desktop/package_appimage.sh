@@ -37,7 +37,7 @@ mkdir -p "$APPDIR/usr/bin" "$APPDIR/usr/lib" \
 
 cp "$BINARY" "$APPDIR/usr/bin/TinyASRDesktop"
 cp /usr/bin/ffmpeg /usr/bin/ffprobe "$APPDIR/usr/bin/"
-cp "$ROOT/models/en-ru-uk.tzf" \
+cp "$ROOT/models/en-ru.tzf" \
    "$ROOT/models/silero_vad.onnx" \
    "$ROOT/models/tinypar.tpar" \
    "$ROOT/models/tinylid.bin" \
@@ -180,8 +180,8 @@ fi
     echo "FFmpeg package: $(dpkg-query -W -f='${Package}=${Version}' ffmpeg)"
     echo "appimagetool SHA-256: $TOOL_SHA256"
     echo "Bundled package copyrights: $(find "$APPDIR/usr/share/licenses" -maxdepth 1 -name '*.copyright' | wc -l)"
-    echo "Models: en-ru-uk.tzf, silero_vad.onnx, tinypar.tpar, tinylid.bin (uncompressed, no .gz)"
-    for model in en-ru-uk.tzf silero_vad.onnx tinypar.tpar tinylid.bin; do
+    echo "Models: en-ru.tzf, silero_vad.onnx, tinypar.tpar, tinylid.bin (uncompressed, no .gz)"
+    for model in en-ru.tzf silero_vad.onnx tinypar.tpar tinylid.bin; do
         echo "Model SHA-256 $model: $(sha256sum "$ROOT/models/$model" | awk '{print $1}')"
     done
 } > "$DIST/build-info.txt"

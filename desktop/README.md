@@ -16,7 +16,7 @@
 - Visual Studio 2022 с MSVC x64 и Windows SDK, CMake 3.22+, Git;
 - Rust 1.96.0 с target `x86_64-pc-windows-msvc`;
 - PowerShell и 7-Zip (`7z` в `PATH`) для зависимостей и упаковки;
-- Python не требуется ни для сборки, ни для тестов, ни для runtime.
+- Python не требуется для runtime; Python 3 используется только сборочным загрузчиком для детерминированной генерации `en-ru.tzf` через `tools/subset_tzf.py`.
 
 JUCE 9.0.7 автоматически скачивается CMake в `desktop/build/<тип>/_deps/`; Linux и Windows используют разные официальные архивы с зафиксированными SHA-256. На Windows SQLite 3.51.1 также собирается из pinned amalgamation, а MSVC CRT и Rust `+crt-static` выбраны статическими. TinyASR собирается из соседнего submodule `tinyasr/` командой Cargo с флагом `c-api`; Cargo target dir изолирован внутри CMake build tree, а Release static library линкуется в исполняемые файлы. Поскольку upstream игнорирует `Cargo.lock`, воспроизводимая копия хранится в `patches/tinyasr-Cargo.lock` и автоматически копируется перед `cargo build --locked`.
 
@@ -59,7 +59,7 @@ rustup target add x86_64-pc-windows-msvc
 
 Код находится в `src/asr/`:
 
-- `AsrModel` — проверка TinyASR API 10, загрузка `en-ru-uk.tzf`, Silero VAD и tinypar, настройка CPU-потоков и получение языков из модели;
+- `AsrModel` — проверка TinyASR API 10, загрузка `en-ru.tzf`, Silero VAD и tinypar, настройка CPU-потоков и получение языков из модели;
 - `FileTranscription` — порционная передача mono float32 PCM 16 кГц, готовые слова, прогресс, контекст и финальный результат;
 - `StreamingSession` — RAII-обёртка потоковой сессии и разбор `partial`/`commit`/`replace`/`eou`;
 - `LanguageIdentifier` — tinylid с Silero VAD и выбор языка по первым 30 секундам;
@@ -82,7 +82,7 @@ rustup target add x86_64-pc-windows-msvc
 ## Раздел «Файл» и UI-потоки
 
 - Выбор через native dialog и drag-and-drop, отображение имени, размера, пути и длительности. Длительность выбранного файла запрашивается в отдельном коротком metadata thread, а не в message thread.
-- Языковой список строится из `AsrModel::getLanguages()` и содержит Auto, русский, английский и украинский для встроенной модели.
+- Языковой список строится из `AsrModel::getLanguages()` и содержит Auto, русский и английский для встроенной модели.
 - Start/Cancel, индикатор процента, обработанное время, состояние и промежуточные готовые слова. Повторный запуск и смена файла доступны после завершения или отмены.
 - `FilePage` пересылает callbacks worker thread через `MessageManager::callAsync` и проверяет `Component::SafePointer`; компоненты JUCE не изменяются из worker thread.
 - `ResultView` переиспользуется файлом, микрофоном и историей. Ошибки показываются внутри раздела и в исчезающем уведомлении без модальных окон.

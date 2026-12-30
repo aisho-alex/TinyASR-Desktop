@@ -4,7 +4,7 @@
 
 Этот выбор совместим с основными компонентами:
 
-- **TinyASR, языковой пакет en-ru-uk, tinylid и tinypar** — `GPL-3.0-or-later` с дополнительным разрешением для app stores. Раздел 13 GPLv3 прямо разрешает связывание с кодом AGPLv3. Исходные тексты: `tinyasr/LICENSE` и `tinyasr/LICENSE-EXCEPTION.md`.
+- **TinyASR, языковой пакет en-ru, tinylid и tinypar** — `GPL-3.0-or-later` с дополнительным разрешением для app stores. Раздел 13 GPLv3 прямо разрешает связывание с кодом AGPLv3. `en-ru.tzf` является производной pinned upstream `en-ru-uk.tzf`, созданной `tools/subset_tzf.py` без изменения RU/EN весов. Исходные тексты: `tinyasr/LICENSE` и `tinyasr/LICENSE-EXCEPTION.md`.
 - **Silero VAD** — отдельный upstream-компонент с лицензией MIT; исходный проект: https://github.com/snakers4/silero-vad. Его включение не меняет лицензии TinyASR или приложения.
 - **JUCE 9.0.7** — `AGPL-3.0-or-later` либо коммерческая лицензия JUCE. В этой open-source конфигурации используется AGPLv3. Текст уведомления: `LICENSE.md` в исходниках JUCE.
 - **FFmpeg/FFprobe** — лицензия зависит от конфигурации конкретной сборки. Базовые части обычно используют `LGPL-2.1-or-later`, но Ubuntu-сборка в текущем AppImage собрана с `--enable-gpl` и GPL-компонентами. Полные условия и копирайты находятся в `FFmpeg.copyright`/`ffmpeg.copyright` внутри AppImage; не следует считать любую сборку FFmpeg автоматически LGPL.

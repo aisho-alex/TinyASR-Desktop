@@ -57,7 +57,7 @@ if ([string]::IsNullOrWhiteSpace($Ffprobe)) {
 $env:TINYASR_FFMPEG = $Ffmpeg
 $env:TINYASR_FFPROBE = $Ffprobe
 
-if (-not (Test-Path (Join-Path $Models "en-ru-uk.tzf") -PathType Leaf)) {
+if (-not (Test-Path (Join-Path $Models "en-ru.tzf") -PathType Leaf)) {
     throw "Speech model is missing from $Models"
 }
 if (Test-Path $WorkDir) {

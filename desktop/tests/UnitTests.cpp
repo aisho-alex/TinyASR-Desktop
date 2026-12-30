@@ -244,16 +244,16 @@ void testResourceResolver()
     const auto overrideDirectory = root.getChildFile("override");
     const auto executable = root.getChildFile("app/usr/bin/TinyASRDesktop");
     require(executable.getParentDirectory().createDirectory().wasOk(), "Не удалось создать AppDir test tree");
-    createResource(bundled, "en-ru-uk.tzf");
+    createResource(bundled, "en-ru.tzf");
     createResource(bundled, "silero_vad.onnx");
-    createResource(developer, "en-ru-uk.tzf");
+    createResource(developer, "en-ru.tzf");
     createResource(developer, "silero_vad.onnx");
-    for (const auto* name : { "en-ru-uk.tzf", "silero_vad.onnx", "tinypar.tpar", "tinylid.bin" })
+    for (const auto* name : { "en-ru.tzf", "silero_vad.onnx", "tinypar.tpar", "tinylid.bin" })
         createResource(overrideDirectory, name);
 
     overrideVariable.clear();
     const auto bundledResult = ResourceResolver::resolveForExecutable(executable);
-    require(bundledResult.model == bundled.getChildFile("en-ru-uk.tzf"),
+    require(bundledResult.model == bundled.getChildFile("en-ru.tzf"),
             "AppImage resources должны иметь приоритет над developer models");
     bundledResult.validate(false, false);
     requireThrows([&] { bundledResult.validate(true, false); }, "Отсутствующий tinypar не обнаружен");
@@ -261,14 +261,14 @@ void testResourceResolver()
 
     overrideVariable.set(overrideDirectory.getFullPathName());
     const auto overridden = ResourceResolver::resolveForExecutable(executable);
-    require(overridden.model == overrideDirectory.getChildFile("en-ru-uk.tzf"),
+    require(overridden.model == overrideDirectory.getChildFile("en-ru.tzf"),
             "TINYASR_MODELS_DIR не имеет приоритета");
     overridden.validate(true, true);
 
     overrideVariable.clear();
     require(bundled.deleteRecursively(), "Не удалось скрыть bundled test resources");
     const auto developerResult = ResourceResolver::resolveForExecutable(executable);
-    require(developerResult.model == developer.getChildFile("en-ru-uk.tzf"),
+    require(developerResult.model == developer.getChildFile("en-ru.tzf"),
             "Поиск developer models в родительских каталогах не работает");
 
     TemporaryDirectory missingTemporary;
@@ -277,7 +277,7 @@ void testResourceResolver()
     requireThrows([&] { ResourceResolver::resolveForExecutable(missingExecutable); },
                   "Отсутствие моделей должно давать понятную ошибку");
 
-    createResource(developer, "en-ru-uk.tzf", "");
+    createResource(developer, "en-ru.tzf", "");
     try
     {
         developerResult.validate(false, false);
@@ -293,10 +293,10 @@ void testResourceResolver()
     TemporaryDirectory windowsTemporary;
     const auto windowsModels = windowsTemporary.directory.getChildFile("bundle/models");
     const auto windowsExecutable = windowsTemporary.directory.getChildFile("bundle/TinyASRDesktop.exe");
-    createResource(windowsModels, "en-ru-uk.tzf");
+    createResource(windowsModels, "en-ru.tzf");
     createResource(windowsModels, "silero_vad.onnx");
     const auto windowsResult = ResourceResolver::resolveForExecutable(windowsExecutable);
-    require(windowsResult.model == windowsModels.getChildFile("en-ru-uk.tzf"),
+    require(windowsResult.model == windowsModels.getChildFile("en-ru.tzf"),
             "Windows sibling models должны находиться рядом с executable");
 #endif
 }

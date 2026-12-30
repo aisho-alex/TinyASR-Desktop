@@ -377,8 +377,8 @@ def build_parser() -> argparse.ArgumentParser:
         description="Локальная транскрибация TinyASR без обращения к сети"
     )
     parser.add_argument("audio", type=Path, help="аудио или видео, поддерживаемое FFmpeg")
-    parser.add_argument("--language", "-l", default="auto", help="auto, en, ru или uk (по умолчанию: auto)")
-    parser.add_argument("--model", type=Path, default=ROOT / "models/en-ru-uk.tzf", help="путь к .tzf")
+    parser.add_argument("--language", "-l", default="auto", help="auto, en или ru (по умолчанию: auto)")
+    parser.add_argument("--model", type=Path, default=ROOT / "models/en-ru.tzf", help="путь к .tzf")
     parser.add_argument("--models-dir", type=Path, default=ROOT / "models", help="каталог вспомогательных моделей")
     parser.add_argument("--library", type=Path, default=ROOT / "lib/libtinyasr.so", help="путь к libtinyasr.so")
     parser.add_argument("--threads", type=int, default=min(4, os.cpu_count() or 1), help="потоки CPU (по умолчанию: до 4)")

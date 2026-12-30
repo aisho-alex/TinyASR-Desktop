@@ -9,6 +9,7 @@ Add-Type -AssemblyName System.IO.Compression
 
 $LockFile = (Resolve-Path $LockFile).Path
 $Lock = Get-Content -Raw -LiteralPath $LockFile | ConvertFrom-Json
+$ProjectRoot = (Resolve-Path (Join-Path $PSScriptRoot "../../..")).Path
 $DestinationRoot = [System.IO.Path]::GetFullPath($DestinationRoot)
 $CacheDir = Join-Path $DestinationRoot "cache"
 $BinDir = Join-Path $DestinationRoot "bin"
@@ -116,10 +117,29 @@ foreach ($model in $Lock.models.files) {
         Remove-Item -Force -LiteralPath $destination
     }
 
-    $archiveName = "$($model.name).gz"
+    $sourceName = if ($model.PSObject.Properties.Name -contains "sourceName") { $model.sourceName } else { $model.name }
+    $archiveName = "$sourceName.gz"
     $archive = Join-Path $CacheDir $archiveName
     Get-VerifiedDownload "$modelBase/$archiveName" $archive $model.archiveSha256
-    Expand-GzipFile $archive $destination
+
+    if ($model.PSObject.Properties.Name -contains "sourceName") {
+        $source = Join-Path $CacheDir $sourceName
+        if (-not (Test-Path $source -PathType Leaf)) {
+            Expand-GzipFile $archive $source
+        }
+        Assert-FileHash $source $model.sourceSha256
+        $python = Get-Command python -ErrorAction SilentlyContinue
+        if (-not $python) {
+            throw "Python is required to generate the deterministic en-ru model subset"
+        }
+        & $python.Source (Join-Path $ProjectRoot $model.generator) $source $destination --languages $model.languages
+        if ($LASTEXITCODE -ne 0) {
+            throw "Model subset generation failed with exit code $LASTEXITCODE"
+        }
+    }
+    else {
+        Expand-GzipFile $archive $destination
+    }
     Assert-FileHash $destination $model.sha256
 }
 
