@@ -1,34 +1,47 @@
 #pragma once
 
+#include <chrono>
+#include <cstddef>
+#include <memory>
 #include <optional>
 #include <string>
 #include <vector>
 
-#include <sys/types.h>
-
 namespace desktop::audio
 {
-class Process final
+enum class ProcessStream
+{
+    standardOutput,
+    standardError
+};
+
+enum class ProcessReadStatus
+{
+    data,
+    closed,
+    wouldBlock
+};
+
+struct ProcessReadResult
+{
+    ProcessReadStatus status = ProcessReadStatus::wouldBlock;
+    std::size_t size = 0;
+};
+
+class Process
 {
 public:
-    explicit Process(const std::vector<std::string>& arguments);
-    ~Process();
+    static std::unique_ptr<Process> create(const std::vector<std::string>& arguments);
+
+    Process() = default;
+    virtual ~Process() = default;
 
     Process(const Process&) = delete;
     Process& operator=(const Process&) = delete;
 
-    int getStdoutFd() const noexcept;
-    int getStderrFd() const noexcept;
-    void closeStdout() noexcept;
-    void closeStderr() noexcept;
-
-    std::optional<int> tryWait() noexcept;
-    void terminate() noexcept;
-
-private:
-    pid_t pid = -1;
-    int stdoutFd = -1;
-    int stderrFd = -1;
-    std::optional<int> exitCode;
+    virtual void waitForOutput(std::chrono::milliseconds timeout) = 0;
+    virtual ProcessReadResult read(ProcessStream stream, char* destination, std::size_t capacity) = 0;
+    virtual std::optional<int> tryWait() noexcept = 0;
+    virtual void terminate() noexcept = 0;
 };
 } // namespace desktop::audio

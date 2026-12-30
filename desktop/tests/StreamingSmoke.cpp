@@ -2,6 +2,7 @@
 #include "asr/StreamingResultAccumulator.h"
 #include "asr/StreamingSession.h"
 #include "audio/AudioDecoder.h"
+#include "TestUtilities.h"
 
 #include <algorithm>
 #include <cstdlib>
@@ -78,6 +79,11 @@ Options parseOptions(int argc, char** argv)
 
 int main(int argc, char** argv)
 {
+#if JUCE_WINDOWS
+    desktop::tests::ConsoleArguments consoleArguments;
+    argc = consoleArguments.count();
+    argv = consoleArguments.argv();
+#endif
     try
     {
         const auto options = parseOptions(argc, argv);

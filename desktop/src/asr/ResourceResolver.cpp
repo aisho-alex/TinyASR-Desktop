@@ -48,6 +48,12 @@ ModelResources ResourceResolver::resolveForExecutable(const juce::File& executab
     if (overrideDirectory.isNotEmpty())
         return fromDirectory(juce::File(overrideDirectory));
 
+#if JUCE_WINDOWS
+    const auto windowsBundled = executable.getParentDirectory().getChildFile("models");
+    if (hasCoreResources(windowsBundled))
+        return fromDirectory(windowsBundled);
+#endif
+
     const auto bundled = executable.getParentDirectory().getChildFile("../share/tinyasr-desktop/models");
     if (hasCoreResources(bundled))
         return fromDirectory(bundled);
@@ -65,7 +71,7 @@ ModelResources ResourceResolver::resolveForExecutable(const juce::File& executab
         directory = parent;
     }
 
-    throw AsrError("Не найден каталог встроенных моделей. Проверьте usr/share/tinyasr-desktop/models "
-                   "в AppImage или задайте TINYASR_MODELS_DIR.");
+    throw AsrError("Не найден каталог встроенных моделей. Проверьте комплект приложения "
+                   "или задайте TINYASR_MODELS_DIR.");
 }
 } // namespace desktop::asr

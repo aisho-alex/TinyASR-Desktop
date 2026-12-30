@@ -238,8 +238,16 @@ juce::File Store::defaultDatabaseFile()
     if (overridePath.isNotEmpty())
         return juce::File::getCurrentWorkingDirectory().getChildFile(overridePath);
 
+#if JUCE_WINDOWS
+    const auto localAppData = juce::SystemStats::getEnvironmentVariable("LOCALAPPDATA", {});
+    const auto base = localAppData.isNotEmpty()
+                          ? juce::File(localAppData)
+                          : juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory);
+    return base.getChildFile("TinyASR/history.sqlite3");
+#else
     return juce::File::getSpecialLocation(juce::File::userHomeDirectory)
         .getChildFile(".local/share/TinyASR/history.sqlite3");
+#endif
 }
 
 bool Store::isAvailable() const noexcept

@@ -1,4 +1,5 @@
 #include "settings/SettingsStore.h"
+#include "TestUtilities.h"
 
 #include <cmath>
 #include <cstdlib>
@@ -18,6 +19,7 @@ int main()
 {
     try
     {
+        desktop::tests::EnvironmentGuard settingsEnvironment("TINYASR_SETTINGS_FILE");
         const auto overridePath = juce::SystemStats::getEnvironmentVariable("TINYASR_SETTINGS_FILE", {});
         const auto file = overridePath.isNotEmpty()
                               ? juce::File::getCurrentWorkingDirectory().getChildFile(overridePath)
@@ -32,7 +34,7 @@ int main()
             "<VALUE name=\"context.score\" val=\"99\"/>"
             "<VALUE name=\"context.title\" val=\"" + juce::String::repeatedString("x", 300) + "\"/>"
             "</PROPERTIES>");
-        setenv("TINYASR_SETTINGS_FILE", file.getFullPathName().toRawUTF8(), 1);
+        settingsEnvironment.set(file.getFullPathName());
 
         desktop::settings::Store store;
         auto settings = store.load();

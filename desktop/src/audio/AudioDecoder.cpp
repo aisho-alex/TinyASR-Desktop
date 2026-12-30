@@ -8,8 +8,10 @@
 #include <chrono>
 #include <cmath>
 #include <cstring>
-#include <poll.h>
-#include <unistd.h>
+
+#if ! JUCE_WINDOWS
+    #include <unistd.h>
+#endif
 
 namespace desktop::audio
 {
@@ -26,19 +28,30 @@ bool isExecutable(const juce::File& file)
 {
     if (! file.existsAsFile())
         return false;
+#if JUCE_WINDOWS
+    return true;
+#else
     const auto path = file.getFullPathName().toUTF8();
     return ::access(path.getAddress(), X_OK) == 0;
+#endif
 }
 
 juce::File findOnPath(const std::string& executable)
 {
     const auto path = juce::SystemStats::getEnvironmentVariable("PATH", {}).toStdString();
+#if JUCE_WINDOWS
+    constexpr char separator = ';';
+#else
+    constexpr char separator = ':';
+#endif
     std::size_t begin = 0;
 
     while (begin <= path.size())
     {
-        const auto end = path.find(':', begin);
-        const auto directory = path.substr(begin, end == std::string::npos ? std::string::npos : end - begin);
+        const auto end = path.find(separator, begin);
+        auto directory = path.substr(begin, end == std::string::npos ? std::string::npos : end - begin);
+        if (directory.size() >= 2 && directory.front() == '"' && directory.back() == '"')
+            directory = directory.substr(1, directory.size() - 2);
         const auto base = directory.empty() ? juce::File::getCurrentWorkingDirectory() : juce::File(directory);
         const auto candidate = base.getChildFile(executable);
         if (isExecutable(candidate))
@@ -58,11 +71,16 @@ juce::File findTool(const juce::File& executable, const std::string& name, const
     if (overridePath.isNotEmpty())
         return juce::File::getCurrentWorkingDirectory().getChildFile(overridePath);
 
-    const auto bundled = executable.getSiblingFile(name);
+#if JUCE_WINDOWS
+    const auto executableName = juce::String(name) + ".exe";
+#else
+    const juce::String executableName(name);
+#endif
+    const auto bundled = executable.getSiblingFile(executableName);
     if (isExecutable(bundled))
         return bundled;
 
-    return findOnPath(name);
+    return findOnPath(executableName.toStdString());
 }
 
 void checkCancelled(const CancellationCallback& shouldCancel)
@@ -83,6 +101,17 @@ void appendLimited(std::string& destination, const char* data, std::size_t size,
         destination.erase(0, destination.size() - limit);
 }
 
+template <typename Callback>
+bool readAvailable(Process& process, ProcessStream stream, char* buffer, std::size_t capacity, Callback&& onData)
+{
+    const auto result = process.read(stream, buffer, capacity);
+    if (result.status == ProcessReadStatus::closed)
+        return false;
+    if (result.status == ProcessReadStatus::data)
+        onData(buffer, result.size);
+    return true;
+}
+
 struct CapturedOutput
 {
     int exitCode = -1;
@@ -93,7 +122,7 @@ struct CapturedOutput
 CapturedOutput runCaptured(const std::vector<std::string>& arguments, std::chrono::milliseconds timeout,
                            const CancellationCallback& shouldCancel)
 {
-    Process process(arguments);
+    auto process = Process::create(arguments);
     CapturedOutput result;
     bool outputOpen = true;
     bool errorOpen = true;
@@ -106,75 +135,28 @@ CapturedOutput runCaptured(const std::vector<std::string>& arguments, std::chron
         checkCancelled(shouldCancel);
         if (Clock::now() - started > timeout)
         {
-            process.terminate();
+            process->terminate();
             throw asr::AsrError("Превышено время ожидания FFprobe");
         }
 
-        exitCode = process.tryWait();
+        exitCode = process->tryWait();
         if (exitCode.has_value() && ! outputOpen && ! errorOpen)
             break;
 
-        std::array<pollfd, 2> descriptors {};
-        int count = 0;
+        process->waitForOutput(pollInterval);
         if (outputOpen)
-            descriptors[count++] = { process.getStdoutFd(), POLLIN, 0 };
-        if (errorOpen)
-            descriptors[count++] = { process.getStderrFd(), POLLIN, 0 };
-
-        const auto pollResult = ::poll(descriptors.data(), static_cast<nfds_t>(count),
-                                       static_cast<int>(pollInterval.count()));
-        if (pollResult < 0)
         {
-            if (errno == EINTR)
-                continue;
-            throw asr::AsrError("Ошибка ожидания FFprobe: " + std::string(std::strerror(errno)));
+            outputOpen = readAvailable(*process, ProcessStream::standardOutput, buffer.data(), buffer.size(),
+                                       [&](const char* data, std::size_t size) {
+                                           appendLimited(result.output, data, size, maximumErrorSize * 4);
+                                       });
         }
-
-        for (int index = 0; index < count; ++index)
+        if (errorOpen)
         {
-            auto& descriptor = descriptors[static_cast<std::size_t>(index)];
-            if (descriptor.revents == 0)
-                continue;
-
-            const auto isOutput = descriptor.fd == process.getStdoutFd();
-            const auto bytesRead = ::read(descriptor.fd, buffer.data(), buffer.size());
-            if (bytesRead > 0)
-            {
-                auto& destination = isOutput ? result.output : result.error;
-                appendLimited(destination, buffer.data(), static_cast<std::size_t>(bytesRead),
-                              isOutput ? maximumErrorSize * 4 : maximumErrorSize);
-            }
-            else if (bytesRead == 0)
-            {
-                if (isOutput)
-                {
-                    process.closeStdout();
-                    outputOpen = false;
-                }
-                else
-                {
-                    process.closeStderr();
-                    errorOpen = false;
-                }
-            }
-            else if (errno != EAGAIN && errno != EWOULDBLOCK && errno != EINTR)
-            {
-                throw asr::AsrError("Ошибка чтения результата FFprobe: "
-                                    + std::string(std::strerror(errno)));
-            }
-            else if ((descriptor.revents & (POLLHUP | POLLERR | POLLNVAL)) != 0 && errno == EAGAIN)
-            {
-                if (isOutput)
-                {
-                    process.closeStdout();
-                    outputOpen = false;
-                }
-                else
-                {
-                    process.closeStderr();
-                    errorOpen = false;
-                }
-            }
+            errorOpen = readAvailable(*process, ProcessStream::standardError, buffer.data(), buffer.size(),
+                                      [&](const char* data, std::size_t size) {
+                                          appendLimited(result.error, data, size, maximumErrorSize);
+                                      });
         }
     }
 
@@ -281,7 +263,7 @@ void AudioDecoder::decode(const juce::File& input, std::optional<double> maxSeco
         throw asr::AsrError("Ограничение длительности декодирования должно быть положительным");
 
     checkCancelled(shouldCancel);
-    Process process(ffmpegArguments(tools.ffmpeg, input, maxSeconds));
+    auto process = Process::create(ffmpegArguments(tools.ffmpeg, input, maxSeconds));
     bool outputOpen = true;
     bool errorOpen = true;
     bool hasSignal = false;
@@ -326,80 +308,29 @@ void AudioDecoder::decode(const juce::File& input, std::optional<double> maxSeco
         checkCancelled(shouldCancel);
         if (Clock::now() - lastActivity > decodeInactivityTimeout)
         {
-            process.terminate();
+            process->terminate();
             throw asr::AsrError("FFmpeg не передаёт данные более 30 секунд; декодирование остановлено");
         }
 
-        exitCode = process.tryWait();
+        exitCode = process->tryWait();
         if (exitCode.has_value() && ! outputOpen && ! errorOpen)
             break;
 
-        std::array<pollfd, 2> descriptors {};
-        int count = 0;
+        process->waitForOutput(pollInterval);
         if (outputOpen)
-            descriptors[count++] = { process.getStdoutFd(), POLLIN, 0 };
-        if (errorOpen)
-            descriptors[count++] = { process.getStderrFd(), POLLIN, 0 };
-
-        const auto pollResult = ::poll(descriptors.data(), static_cast<nfds_t>(count),
-                                       static_cast<int>(pollInterval.count()));
-        if (pollResult < 0)
         {
-            if (errno == EINTR)
-                continue;
-            throw asr::AsrError("Ошибка ожидания FFmpeg: " + std::string(std::strerror(errno)));
+            outputOpen = readAvailable(*process, ProcessStream::standardOutput, buffer.data(), buffer.size(),
+                                       [&](const char* data, std::size_t size) {
+                                           lastActivity = Clock::now();
+                                           processBytes(data, size);
+                                       });
         }
-
-        for (int index = 0; index < count; ++index)
+        if (errorOpen)
         {
-            auto& descriptor = descriptors[static_cast<std::size_t>(index)];
-            if (descriptor.revents == 0)
-                continue;
-
-            const auto isOutput = descriptor.fd == process.getStdoutFd();
-            const auto bytesRead = ::read(descriptor.fd, buffer.data(), buffer.size());
-            if (bytesRead > 0)
-            {
-                if (isOutput)
-                {
-                    lastActivity = Clock::now();
-                    processBytes(buffer.data(), static_cast<std::size_t>(bytesRead));
-                }
-                else
-                {
-                    appendLimited(error, buffer.data(), static_cast<std::size_t>(bytesRead), maximumErrorSize);
-                }
-            }
-            else if (bytesRead == 0)
-            {
-                if (isOutput)
-                {
-                    process.closeStdout();
-                    outputOpen = false;
-                }
-                else
-                {
-                    process.closeStderr();
-                    errorOpen = false;
-                }
-            }
-            else if (errno != EAGAIN && errno != EWOULDBLOCK && errno != EINTR)
-            {
-                throw asr::AsrError("Ошибка чтения PCM от FFmpeg: " + std::string(std::strerror(errno)));
-            }
-            else if ((descriptor.revents & (POLLHUP | POLLERR | POLLNVAL)) != 0 && errno == EAGAIN)
-            {
-                if (isOutput)
-                {
-                    process.closeStdout();
-                    outputOpen = false;
-                }
-                else
-                {
-                    process.closeStderr();
-                    errorOpen = false;
-                }
-            }
+            errorOpen = readAvailable(*process, ProcessStream::standardError, buffer.data(), buffer.size(),
+                                      [&](const char* data, std::size_t size) {
+                                          appendLimited(error, data, size, maximumErrorSize);
+                                      });
         }
     }
 

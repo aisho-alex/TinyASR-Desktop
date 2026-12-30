@@ -1,6 +1,6 @@
 # Тестирование TinyASR Desktop
 
-Дата последней полной проверки: **29.12.2026**. Тесты desktop runtime и integration-конвейера не используют Python.
+Дата последней полной Linux-проверки: **30.12.2026**. Тесты desktop runtime и integration-конвейера не используют Python. Windows-код и PowerShell-сценарии добавлены, но фактический Windows runner прогон ещё не выполнен.
 
 ## Автоматические тесты
 
@@ -9,8 +9,10 @@
 ```bash
 cd desktop
 ./build.sh Release
-./test.sh Release
+./test.sh Release -LE speech
 ```
+
+Полный набор, включая bundled speech fixtures, запускается без `-LE speech`.
 
 По умолчанию CTest запускает:
 
@@ -23,7 +25,7 @@ cd desktop
 
 ### Speech/streaming/lifecycle integration
 
-Для полного набора нужны два реальных speech WAV: русский и английский. Пути и ожидаемые подстроки задаются при configure:
+По умолчанию используются небольшие `desktop/tests/fixtures/russian.wav` и `english.wav`; источники, преобразования и SHA-256 описаны в `fixtures/README.md`. При необходимости можно задать другие WAV и ожидаемые подстроки:
 
 ```bash
 ./build.sh Release \
@@ -46,6 +48,17 @@ cd desktop
 
 Промежуточные MP3/MP4 и JSON создаются в `build/<тип>/Testing/speech-integration/`. Отдельные smoke-executables остаются доступны для ручной диагностики (`TinyASRAsrSmoke`, `TinyASRStreamingSmoke`, `TinyASRMediaSmoke`, `TinyASRWorkerLifecycleSmoke`).
 
+### Windows validation
+
+```powershell
+./desktop/build_windows.ps1 -BuildType Release
+./desktop/test_windows.ps1 -BuildType Release
+./desktop/package_windows.ps1 -BuildType Release -SkipBuild
+./desktop/test_windows_package.ps1 -PackageZip ./dist/TinyASRDesktop-0.1.0-windows-x64.zip
+```
+
+Windows CTest включает тот же набор через `tests/IntegrationTests.ps1`; fake FFmpeg является отдельным helper executable. Package smoke распаковывает ZIP в путь с кириллицей и пробелами и проверяет bundled models/tools через ASR smoke. Все PowerShell-файлы прошли parser check, а `.github/workflows/windows.yml` — `actionlint`. Реальный Windows build/test/package run, WASAPI, микрофон, native dialogs, DPI и темы пока **не проверены**; соответствующие пункты остаются открытыми в `../docs/WINDOWS_BUILD_PLAN.md`.
+
 ### Sanitizers
 
 ASan/UBSan-сборка создаётся отдельно от Release:
@@ -64,7 +77,7 @@ UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1 \
   ctest --test-dir build/ASan --output-on-failure --parallel 1
 ```
 
-29.12.2026 оба набора прошли под ASan/UBSan: ошибок памяти, leaks и undefined behavior не обнаружено. Debug-прогон также выявил неявное преобразование UTF-8 описаний ресурсов через ASCII-конструктор JUCE; оно исправлено, повторный прогон чистый.
+30.12.2026 после кроссплатформенного process-рефакторинга полный набор с bundled RU/EN fixtures повторно прошёл под ASan/UBSan: **5/5**, ошибок памяти, leaks и undefined behavior не обнаружено. Ранее Debug-прогон также выявил неявное преобразование UTF-8 описаний ресурсов через ASCII-конструктор JUCE; оно исправлено, повторный прогон чистый.
 
 Дополнительно выполнен ThreadSanitizer-прогон:
 
@@ -82,7 +95,7 @@ setarch "$(uname -m)" -R env \
   ctest --test-dir build/TSan --output-on-failure --parallel 1
 ```
 
-`setarch -R` нужен на этом ПК из-за `unexpected memory mapping` при случайном ASLR в runtime TSan. В `tests/tsan.supp` подавлены только символы неинструментированной Rust Release-библиотеки TinyASR: её внутренние atomic-операции не создают TSan happens-before и дают ложные предупреждения. C++ desktop/worker/UI-границы остаются инструментированными. TSan дополнительно выявил преждевременное разрушение `condition_variable` в самом `AsrSmoke`; тест теперь дожидается выхода worker из callback. Полный повторный набор прошёл.
+`setarch -R` нужен на этом ПК из-за `unexpected memory mapping` при случайном ASLR в runtime TSan. В `tests/tsan.supp` подавлены только символы неинструментированной Rust Release-библиотеки TinyASR: её внутренние atomic-операции не создают TSan happens-before и дают ложные предупреждения. C++ desktop/worker/UI-границы остаются инструментированными. TSan дополнительно выявил преждевременное разрушение `condition_variable` в самом `AsrSmoke`; тест теперь дожидается выхода worker из callback. 30.12.2026 после process-рефакторинга полный повторный набор снова прошёл **5/5**.
 
 ## Offline-проверка
 

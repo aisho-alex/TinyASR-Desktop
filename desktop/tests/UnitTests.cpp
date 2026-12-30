@@ -2,6 +2,7 @@
 #include "asr/ResourceResolver.h"
 #include "asr/ResultFormatting.h"
 #include "asr/StreamingResultAccumulator.h"
+#include "TestUtilities.h"
 
 #include <juce_core/juce_core.h>
 
@@ -19,6 +20,7 @@
 namespace
 {
 using namespace desktop::asr;
+using desktop::tests::EnvironmentGuard;
 
 void require(bool condition, const std::string& message)
 {
@@ -61,39 +63,6 @@ struct TemporaryDirectory
     }
 
     juce::File directory;
-};
-
-class EnvironmentGuard
-{
-public:
-    explicit EnvironmentGuard(std::string variableName)
-        : name(std::move(variableName))
-    {
-        if (const auto* value = std::getenv(name.c_str()))
-            previous = value;
-    }
-
-    ~EnvironmentGuard()
-    {
-        if (previous.has_value())
-            setenv(name.c_str(), previous->c_str(), 1);
-        else
-            unsetenv(name.c_str());
-    }
-
-    void set(const juce::String& value)
-    {
-        setenv(name.c_str(), value.toRawUTF8(), 1);
-    }
-
-    void clear()
-    {
-        unsetenv(name.c_str());
-    }
-
-private:
-    std::string name;
-    std::optional<std::string> previous;
 };
 
 void testTextJoining()
@@ -319,6 +288,17 @@ void testResourceResolver()
         require(juce::String::fromUTF8(error.what()).contains(juce::String(u8"Файл модели")),
                 "UTF-8 описание отсутствующей модели повреждено");
     }
+
+#if JUCE_WINDOWS
+    TemporaryDirectory windowsTemporary;
+    const auto windowsModels = windowsTemporary.directory.getChildFile("bundle/models");
+    const auto windowsExecutable = windowsTemporary.directory.getChildFile("bundle/TinyASRDesktop.exe");
+    createResource(windowsModels, "en-ru-uk.tzf");
+    createResource(windowsModels, "silero_vad.onnx");
+    const auto windowsResult = ResourceResolver::resolveForExecutable(windowsExecutable);
+    require(windowsResult.model == windowsModels.getChildFile("en-ru-uk.tzf"),
+            "Windows sibling models должны находиться рядом с executable");
+#endif
 }
 
 } // namespace

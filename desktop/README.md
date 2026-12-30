@@ -4,13 +4,21 @@
 
 ## Требования сборки
 
-- Linux x86_64;
+### Linux x86_64
+
 - C++20 compiler, CMake 3.22+, Ninja, Git, pkg-config;
 - Rust/Cargo для сборки TinyASR;
 - FFmpeg и FFprobe в `PATH` для developer build;
 - development-пакеты SQLite3, ALSA, X11, Xext, Xinerama, Xrandr, Xcursor, Xi, FreeType, Fontconfig и OpenGL.
 
-JUCE 9.0.7 автоматически скачивается CMake в `desktop/build/<тип>/_deps/`. URL и SHA-256 архива зафиксированы в `CMakeLists.txt`. TinyASR собирается из соседнего submodule `tinyasr/` командой Cargo с флагом `c-api`; в исполняемые файлы линкуется статическая Release-библиотека `target/release/libtinyasr.a`.
+### Windows 10/11 x64
+
+- Visual Studio 2022 с MSVC x64 и Windows SDK, CMake 3.22+, Git;
+- Rust 1.96.0 с target `x86_64-pc-windows-msvc`;
+- PowerShell и 7-Zip (`7z` в `PATH`) для зависимостей и упаковки;
+- Python не требуется ни для сборки, ни для тестов, ни для runtime.
+
+JUCE 9.0.7 автоматически скачивается CMake в `desktop/build/<тип>/_deps/`; Linux и Windows используют разные официальные архивы с зафиксированными SHA-256. На Windows SQLite 3.51.1 также собирается из pinned amalgamation, а MSVC CRT и Rust `+crt-static` выбраны статическими. TinyASR собирается из соседнего submodule `tinyasr/` командой Cargo с флагом `c-api`; Cargo target dir изолирован внутри CMake build tree, а Release static library линкуется в исполняемые файлы.
 
 ## Сборка и запуск
 
@@ -36,6 +44,17 @@ cmake --build build/Release --parallel
 
 Первый запуск сборки требует сети для загрузки JUCE. Повторная сборка использует уже распакованные исходники. Существующий Python CLI в корне проекта не требуется для desktop-приложения и его smoke-теста.
 
+Windows PowerShell:
+
+```powershell
+rustup default 1.96.0
+rustup target add x86_64-pc-windows-msvc
+./desktop/build_windows.ps1 -BuildType Release
+./desktop/test_windows.ps1 -BuildType Release
+```
+
+Используются generator `Visual Studio 17 2022`, архитектура x64 и `desktop/build/Windows/`. Поддерживается только `Release`: Rust staticlib и C++/JUCE используют один release static CRT; Windows Debug с `/MTd`/`_DEBUG` не заявляется. Текущий код и workflow ожидают фактическую проверку на Windows runner; успешные Linux-тесты не засчитываются как Windows validation.
+
 ## C++-интеграция ASR
 
 Код находится в `src/asr/`:
@@ -47,14 +66,14 @@ cmake --build build/Release --parallel
 - `ResourceResolver` — поиск ресурсов без абсолютных проектных путей;
 - `TranscriptionResult` — язык, вероятность auto detection, слова, соединённый текст и formatted JSON.
 
-`ResourceResolver` проверяет `usr/share/tinyasr-desktop/models/` относительно `usr/bin/` будущего AppImage и ищет проектный `models/` в родительских каталогах developer binary. Для явного переопределения можно задать `TINYASR_MODELS_DIR`. Наличие и непустой размер ресурсов проверяются до загрузки; целостность и совместимость моделей проверяет сам TinyASR, ошибки преобразуются в понятные русские сообщения.
+`ResourceResolver` проверяет `usr/share/tinyasr-desktop/models/` относительно `usr/bin/` AppImage, `models/` рядом с Windows EXE и ищет проектный `models/` в родительских каталогах developer binary. Для явного переопределения можно задать `TINYASR_MODELS_DIR`. Наличие и непустой размер ресурсов проверяются до загрузки; целостность и совместимость моделей проверяет сам TinyASR, ошибки преобразуются в понятные русские сообщения.
 
 По умолчанию используются `beam=4`, до четырёх CPU-потоков и tinypar. Поддерживаются `title`, `description`, `caption` и `contextScore`.
 
 ## FFmpeg-декодирование и worker thread
 
-- `audio/MediaTools` ищет FFmpeg/FFprobe рядом с исполняемым файлом (для AppImage) или в `PATH`; доступны переопределения `TINYASR_FFMPEG` и `TINYASR_FFPROBE`.
-- `audio/Process` запускает процесс через `posix_spawn` без shell, владеет PID и pipe, а при уничтожении завершает процесс и освобождает дескрипторы.
+- `audio/MediaTools` ищет `ffmpeg`/`ffprobe` или `ffmpeg.exe`/`ffprobe.exe` рядом с исполняемым файлом либо в `PATH`; доступны переопределения `TINYASR_FFMPEG` и `TINYASR_FFPROBE`.
+- `audio/Process` имеет общий высокоуровневый API и отдельные backends: POSIX использует `posix_spawn`, nonblocking pipes и `waitpid`; Windows использует `CreateProcessW`, `CREATE_NO_WINDOW`, отдельные stdout/stderr pipes и ограниченные очереди поверх reader threads. Shell не вызывается. Отмена, таймауты, закрытие handles/FD и код завершения обрабатываются на обеих платформах.
 - `audio/AudioDecoder` передаёт первую аудиодорожку как mono float32 16 кГц порциями примерно до 64 КиБ. FFprobe используется для длительности, при его отсутствии или неизвестной длительности распознавание продолжается.
 - `FileTranscriptionRunner` выполняет auto detection по отдельному проходу не более 30 секунд, затем основной проход, отправляет готовые слова и монотонный файловый прогресс.
 - `TranscriptionWorker` запускает конвейер вне UI thread. Все его callbacks вызываются в worker thread; UI должен пересылать события в `MessageManager` и проверять время жизни компонента.
@@ -112,7 +131,7 @@ cmake --build build/Release --parallel
 
 ### История
 
-Файл `~/.local/share/TinyASR/history.sqlite3` — обычная SQLite 3 база в WAL-режиме, схема `PRAGMA user_version=1`. Таблица `transcriptions` содержит:
+Файл `~/.local/share/TinyASR/history.sqlite3` на Linux и `%LOCALAPPDATA%\TinyASR\history.sqlite3` на Windows — обычная SQLite 3 база в WAL-режиме, схема `PRAGMA user_version=1`. Таблица `transcriptions` содержит:
 
 | Поле | Содержимое |
 |---|---|
@@ -145,11 +164,11 @@ rm -f ~/.config/TinyASR/settings.properties
 
 ### Настройки
 
-`~/.config/TinyASR/settings.properties` — XML JUCE `PropertiesFile`, текстовый UTF-8 файл с элементами `<VALUE name="…" val="…"/>`. ASR-ключи: `asr.beam`, `asr.threads`, `asr.paragraphs`, `context.score`, `context.title`, `context.description`, `context.caption`. UI-ключи: `window.width`, `window.height`, `ui.tab`, `file.language`, `microphone.language`, `microphone.device`, `history.source`, `history.language`, `history.period`, `result.viewMode`. Некорректные значения заменяются безопасными defaults при чтении; ручное редактирование следует выполнять при закрытом приложении.
+`~/.config/TinyASR/settings.properties` на Linux и `%APPDATA%\TinyASR\settings.properties` на Windows — XML JUCE `PropertiesFile`, текстовый UTF-8 файл с элементами `<VALUE name="…" val="…"/>`. ASR-ключи: `asr.beam`, `asr.threads`, `asr.paragraphs`, `context.score`, `context.title`, `context.description`, `context.caption`. UI-ключи: `window.width`, `window.height`, `ui.tab`, `file.language`, `microphone.language`, `microphone.device`, `history.source`, `history.language`, `history.period`, `result.viewMode`. Некорректные значения заменяются безопасными defaults при чтении; ручное редактирование следует выполнять при закрытом приложении.
 
 ## Настройки, тема и горячие клавиши
 
-- `SettingsStore` использует JUCE `PropertiesFile` в `~/.config/TinyASR/settings.properties`; `TINYASR_SETTINGS_FILE` задаёт отдельный файл для тестов. XML восстанавливается с безопасными диапазонами: `beam=1..32`, `threads=1..64`, `contextScore=0..10`, по умолчанию `beam=4`, до четырёх потоков и tinypar.
+- `SettingsStore` использует JUCE `PropertiesFile` в ОС-специфичном каталоге (`~/.config/TinyASR/` или `%APPDATA%\TinyASR\`); `TINYASR_SETTINGS_FILE` задаёт отдельный файл для тестов. XML восстанавливается с безопасными диапазонами: `beam=1..32`, `threads=1..64`, `contextScore=0..10`, по умолчанию `beam=4`, до четырёх потоков и tinypar.
 - Вкладка «Настройки» содержит beam, потоки, tinypar, title/description/caption и context score. Применение пересоздаёт модель и рабочие страницы только в idle; SQLite-история не затрагивается. Во время активной задачи сохранение блокируется с объяснением.
 - Сохраняются размер окна и вкладка, язык файла/микрофона, входное устройство, фильтры истории и активная панель `ResultView`.
 - `Desktop::DarkModeSettingListener` применяет системную светлую/тёмную `LookAndFeel_V4` и обновляет её при смене настройки ОС. Обе темы проверены снимками.
@@ -182,6 +201,29 @@ rm -f ~/.config/TinyASR/settings.properties
 ../dist/TinyASRDesktop-x86_64.AppImage --open /путь/к/audio.wav
 ```
 
+## Windows ZIP
+
+Предусмотрен только ZIP, без установщика. Зависимости и их неизменяемые URL/SHA-256 находятся в `packaging/windows/dependencies.lock.json`.
+
+```powershell
+./desktop/packaging/windows/download_dependencies.ps1
+./desktop/build_windows.ps1 -BuildType Release
+./desktop/test_windows.ps1 -BuildType Release
+./desktop/package_windows.ps1 -BuildType Release -SkipBuild
+./desktop/test_windows_package.ps1 -PackageZip ./dist/TinyASRDesktop-0.1.0-windows-x64.zip
+```
+
+В ZIP входят `TinyASRDesktop.exe`, статические `ffmpeg.exe`/`ffprobe.exe`, модели и `licenses/`. Не включаются Python, `.venv`, `.gz`, `.pdb`, test executables и исходники. Формируются `dist/build-info-windows-x64.txt`, `dist/SHA256SUMS-windows-x64.txt` и source ZIP с содержимым submodule. Пакет не подписывается Authenticode; это записывается в build info и release notes.
+
+`.github/workflows/windows.yml` выполняет build, CTest, speech integration, ZIP package smoke и source packaging на `windows-2022`. Для тега `v<версия>` после успешных проверок автоматически создаётся GitHub Release:
+
+```bash
+git tag v0.1.0
+git push origin v0.1.0
+```
+
+Тег должен совпадать с версией `project(... VERSION ...)` в `desktop/CMakeLists.txt`. До фактического зелёного прогона workflow Windows packaging не считается проверенным.
+
 ## Автоматическое тестирование
 
 ```bash
@@ -189,7 +231,7 @@ rm -f ~/.config/TinyASR/settings.properties
 ./test.sh Release
 ```
 
-CTest включает unit-тесты текста/JSON/таймкодов/streaming/resources, SQLite и настроек, а также FFmpeg integration. Полный speech-набор подключается при configure путями к русскому и английскому WAV:
+CTest включает unit-тесты текста/JSON/таймкодов/streaming/resources, SQLite и настроек, FFmpeg integration и speech/streaming/lifecycle integration. Небольшие RU/EN fixtures находятся в `desktop/tests/fixtures/` и подключаются по умолчанию; их источники и SHA-256 описаны в соседнем README. При необходимости пути и ожидаемые подстроки можно переопределить:
 
 ```bash
 ./build.sh Release \

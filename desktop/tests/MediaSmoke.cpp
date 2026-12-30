@@ -1,4 +1,5 @@
 #include "audio/AudioDecoder.h"
+#include "TestUtilities.h"
 
 #include <juce_core/juce_core.h>
 
@@ -6,6 +7,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstdint>
+#include <filesystem>
 #include <fstream>
 #include <iostream>
 #include <stdexcept>
@@ -18,6 +20,15 @@ using desktop::asr::AsrError;
 using desktop::asr::OperationCancelled;
 using desktop::audio::AudioDecoder;
 using desktop::audio::MediaTools;
+
+std::filesystem::path nativePath(const juce::File& file)
+{
+#if JUCE_WINDOWS
+    return file.getFullPathName().toWideCharPointer();
+#else
+    return file.getFullPathName().toStdString();
+#endif
+}
 
 void require(bool condition, const std::string& message)
 {
@@ -58,7 +69,7 @@ void writeWave(const juce::File& file, double seconds, bool signal)
 {
     constexpr std::uint32_t rate = desktop::asr::sampleRate;
     const auto count = static_cast<std::uint32_t>(seconds * rate);
-    std::ofstream stream(file.getFullPathName().toStdString(), std::ios::binary | std::ios::trunc);
+    std::ofstream stream(nativePath(file), std::ios::binary | std::ios::trunc);
     require(stream.is_open(), "Не удалось создать WAV fixture");
     stream.write("RIFF", 4);
     write32(stream, 36 + count * 2);
@@ -101,6 +112,11 @@ std::size_t decodeAndCount(const AudioDecoder& decoder, const juce::File& input,
 
 int main(int argc, char** argv)
 {
+#if JUCE_WINDOWS
+    desktop::tests::ConsoleArguments consoleArguments;
+    argc = consoleArguments.count();
+    argv = consoleArguments.argv();
+#endif
     try
     {
         const auto directory = juce::File::getCurrentWorkingDirectory().getChildFile(
@@ -150,12 +166,17 @@ int main(int argc, char** argv)
         badTools.ffmpeg = directory.getChildFile("missing-ffmpeg");
         requireThrows([&] { AudioDecoder invalid(badTools); }, "Отсутствующий FFmpeg не отклонён");
 
+#if JUCE_WINDOWS
+        const auto fake = juce::File(TINYASR_FAKE_PROCESS_PATH);
+        badTools.ffmpeg = fake;
+#else
         const auto fake = directory.getChildFile("fake-ffmpeg.sh");
         const juce::String fakeScript("#!/bin/sh\necho synthetic-ffmpeg-error >&2\nexit 7\n");
         require(fake.replaceWithData(fakeScript.toRawUTF8(), static_cast<std::size_t>(fakeScript.getNumBytesAsUTF8())),
                 "Не удалось создать fake FFmpeg");
         fake.setExecutePermission(true);
         badTools.ffmpeg = fake;
+#endif
         AudioDecoder failed(badTools);
         try
         {
@@ -175,7 +196,9 @@ int main(int argc, char** argv)
         valid.deleteFile();
         silence.deleteFile();
         corrupt.deleteFile();
+#if ! JUCE_WINDOWS
         fake.deleteFile();
+#endif
         std::cout << "PASS: WAV/probe/PCM chunks, limits, cancellation, silence, corrupt/missing input and FFmpeg errors\n";
         return 0;
     }

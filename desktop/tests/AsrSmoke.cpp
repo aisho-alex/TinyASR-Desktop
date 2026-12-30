@@ -1,4 +1,5 @@
 #include "asr/TranscriptionWorker.h"
+#include "TestUtilities.h"
 
 #include <juce_core/juce_core.h>
 
@@ -155,6 +156,11 @@ const char* stageName(TranscriptionStage stage)
 
 int main(int argc, char** argv)
 {
+#if JUCE_WINDOWS
+    desktop::tests::ConsoleArguments consoleArguments;
+    argc = consoleArguments.count();
+    argv = consoleArguments.argv();
+#endif
     try
     {
         const auto options = parseOptions(argc, argv);

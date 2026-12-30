@@ -23,10 +23,16 @@ juce::String boundedText(const juce::String& value, int maximumLength)
 Store::Store()
 {
     const auto overridePath = juce::SystemStats::getEnvironmentVariable("TINYASR_SETTINGS_FILE", {});
+#if JUCE_WINDOWS
+    const auto defaultFile = juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
+                                 .getChildFile("TinyASR/settings.properties");
+#else
+    const auto defaultFile = juce::File::getSpecialLocation(juce::File::userHomeDirectory)
+                                 .getChildFile(".config/TinyASR/settings.properties");
+#endif
     const auto file = overridePath.isNotEmpty()
                           ? juce::File::getCurrentWorkingDirectory().getChildFile(overridePath)
-                          : juce::File::getSpecialLocation(juce::File::userHomeDirectory)
-                                .getChildFile(".config/TinyASR/settings.properties");
+                          : defaultFile;
     file.getParentDirectory().createDirectory();
 
     juce::PropertiesFile::Options options;

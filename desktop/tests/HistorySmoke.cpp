@@ -1,5 +1,6 @@
 #include "history/HistoryStore.h"
 #include "settings/SettingsStore.h"
+#include "TestUtilities.h"
 
 #include <sqlite3.h>
 
@@ -58,6 +59,11 @@ int schemaVersion(const juce::File& file)
 
 int main(int argc, char** argv)
 {
+#if JUCE_WINDOWS
+    desktop::tests::ConsoleArguments consoleArguments;
+    argc = consoleArguments.count();
+    argv = consoleArguments.argv();
+#endif
     try
     {
         desktop::settings::AppSettings actualSettings;

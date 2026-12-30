@@ -1,4 +1,5 @@
 #include "asr/TranscriptionWorker.h"
+#include "TestUtilities.h"
 
 #include <juce_core/juce_core.h>
 
@@ -84,6 +85,11 @@ TranscriptionOutcome run(TranscriptionWorker& worker, const juce::File& input,
 
 int main(int argc, char** argv)
 {
+#if JUCE_WINDOWS
+    desktop::tests::ConsoleArguments consoleArguments;
+    argc = consoleArguments.count();
+    argv = consoleArguments.argv();
+#endif
     try
     {
         require(argc >= 3, "Использование: TinyASRWorkerLifecycleSmoke SHORT_RU_WAV LONG_RU_AUDIO [MODELS_DIR]");

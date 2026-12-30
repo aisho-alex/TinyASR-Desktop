@@ -52,13 +52,34 @@ FFmpeg позволяет передавать WAV, MP3, M4A, OGG, FLAC, а та
 ./dist/TinyASRDesktop-x86_64.AppImage --open /путь/к/аудио.mp3
 ```
 
+### Windows 10/11 x64
+
+Добавлена нативная MSVC/Rust-сборка и упаковка в автономный ZIP. До первого успешного прогона `.github/workflows/windows.yml` эта платформа считается **ожидающей Windows CI validation**, а не проверенным релизом.
+
+```powershell
+# MSVC 2022, CMake, Rust 1.96.0 и 7-Zip должны быть установлены
+rustup default 1.96.0
+rustup target add x86_64-pc-windows-msvc
+
+./desktop/build_windows.ps1 -BuildType Release
+./desktop/test_windows.ps1 -BuildType Release
+./desktop/package_windows.ps1 -BuildType Release -SkipBuild
+./desktop/test_windows_package.ps1 -PackageZip ./dist/TinyASRDesktop-0.1.0-windows-x64.zip
+```
+
+ZIP содержит `TinyASRDesktop.exe`, FFmpeg/FFprobe, модели и лицензии. Python и сеть во время работы приложения не требуются. Публичные ZIP не подписываются Authenticode, поэтому SmartScreen может показать предупреждение. GitHub Actions создаёт Release автоматически для тега `v<версия>`.
+
+```text
+TinyASRDesktop.exe --open C:\путь\к\аудио.mp3
+```
+
 Зависимости, configure/build/test/package, архитектура потоков, форматы данных и воспроизводимая сборка описаны в [`desktop/README.md`](desktop/README.md). Автоматические и ручные проверки — в [`desktop/TESTING.md`](desktop/TESTING.md). Готовый образ и его метаданные находятся в `dist/`:
 
 - `TinyASRDesktop-x86_64.AppImage` — исполняемый автономный образ Linux x86_64;
 - `SHA256SUMS.txt` — контрольная сумма, проверяется командой `cd dist && sha256sum -c SHA256SUMS.txt`;
 - `build-info.txt` — ревизии, версии инструментов и SHA-256 встроенных моделей.
 
-История и настройки пользователя по умолчанию находятся соответственно в `~/.local/share/TinyASR/` и `~/.config/TinyASR/`; резервное копирование и удаление описаны в desktop-документации.
+История и настройки пользователя по умолчанию находятся соответственно в `~/.local/share/TinyASR/` и `~/.config/TinyASR/` на Linux; на Windows используются `%LOCALAPPDATA%\TinyASR\history.sqlite3` и `%APPDATA%\TinyASR\settings.properties`. Резервное копирование и удаление описаны в desktop-документации.
 
 ## Структура
 
@@ -69,6 +90,8 @@ FFmpeg позволяет передавать WAV, MP3, M4A, OGG, FLAC, а та
 - `tinyasr/target/release/` — результат сборки Rust;
 - `lib/libtinyasr.so` — разделяемая библиотека, загружаемая CLI;
 - `desktop/` — исходники и сборочные скрипты C++/JUCE-приложения;
+- `desktop/packaging/windows/` — lock manifest, зависимости и лицензии Windows ZIP;
+- `.github/workflows/windows.yml` — Windows build/test/package и автоматический tag Release;
 - `docs/UI_PLAN.md` — детальный план desktop-разработки;
 - `transcribe.py` — CLI на `ctypes` и NumPy;
 - `download_models.sh` — докачка языковых пакетов с Hugging Face;
