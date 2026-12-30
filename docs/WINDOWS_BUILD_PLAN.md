@@ -1,7 +1,7 @@
 # План добавления Windows-сборки TinyASR Desktop
 
 Дата составления: 30.12.2026
-Статус: **Windows CI и настоящая en-ru модель реализованы; остаются en-ru CI/package validation, ручной GUI checklist и Release**
+Статус: **Windows en-ru CI подтверждён; выполняется публикация v0.1.0, ручной GUI checklist остаётся открытым**
 Основа: аудит текущих `desktop/CMakeLists.txt`, исходников `desktop/src/`, тестов и сценариев AppImage.
 
 ## Прогресс реализации
@@ -23,7 +23,7 @@
 - [ ] Выполнить ручной Windows checklist: GUI, WASAPI/микрофон, темы, DPI, native dialogs, offline.
 - [ ] Создать публичный tag Release после Windows validation.
 - [x] Реализован настоящий `en-ru`-only пакет для обеих ОС: `tools/subset_tzf.py` удаляет украинскую языковую строку, token block, output/embedding rows и pieces из pinned `en-ru-uk`; итоговый `en-ru.tzf` имеет SHA-256 `7657cf4b…9648`, поддерживает только `en,ru`, отклоняет `uk` и проходит RU/EN auto smoke.
-- [ ] Подтвердить генерацию `en-ru`, полный CTest и ZIP/AppImage packaging в CI/на чистой поставке перед Release.
+- [x] En-ru dependency generation, полный Windows CTest и ZIP package smoke подтверждены [run 52738345347](https://github.com/aisho-alex/TinyASR-Desktop/actions/runs/52738345347); artifact — **132 978 029 байт (~127 МиБ)**. Linux CTest **5/5**, Python CLI и AppImage packaging также прошли с `en-ru.tzf`.
 
 ## 1. Цель и результат
 
