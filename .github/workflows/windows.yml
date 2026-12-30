@@ -82,7 +82,22 @@ jobs:
 
       - name: Build Release
         run: |
-          & desktop/build_windows.ps1 -BuildType Release
+          New-Item -ItemType Directory -Force -Path desktop/build | Out-Null
+          $log = "desktop/build/windows-build.log"
+          try {
+            & desktop/build_windows.ps1 -BuildType Release *>&1 | Tee-Object -FilePath $log
+            $buildExit = $LASTEXITCODE
+          }
+          catch {
+            $buildExit = 1
+          }
+          if ($buildExit -ne 0) {
+            $tail = (Get-Content -Tail 160 $log) -join "`n"
+            "## Windows build failed`n`nLast compiler output:`n`n``````text`n$tail`n``````" |
+              Set-Content -Encoding utf8 $env:GITHUB_STEP_SUMMARY
+            Write-Host "::error::Build failed; see the job summary for compiler diagnostics."
+            exit $buildExit
+          }
 
       - name: Run unit, media, speech and streaming tests
         run: |
@@ -139,7 +154,9 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: tinyasr-windows-test-logs-${{ github.sha }}
-          path: desktop/build/Windows/Testing/**
+          path: |
+            desktop/build/Windows/Testing/**
+            desktop/build/windows-build.log
           if-no-files-found: warn
           retention-days: 7
 
