@@ -18,7 +18,7 @@
 - PowerShell и 7-Zip (`7z` в `PATH`) для зависимостей и упаковки;
 - Python не требуется ни для сборки, ни для тестов, ни для runtime.
 
-JUCE 9.0.7 автоматически скачивается CMake в `desktop/build/<тип>/_deps/`; Linux и Windows используют разные официальные архивы с зафиксированными SHA-256. На Windows SQLite 3.51.1 также собирается из pinned amalgamation, а MSVC CRT и Rust `+crt-static` выбраны статическими. TinyASR собирается из соседнего submodule `tinyasr/` командой Cargo с флагом `c-api`; Cargo target dir изолирован внутри CMake build tree, а Release static library линкуется в исполняемые файлы.
+JUCE 9.0.7 автоматически скачивается CMake в `desktop/build/<тип>/_deps/`; Linux и Windows используют разные официальные архивы с зафиксированными SHA-256. На Windows SQLite 3.51.1 также собирается из pinned amalgamation, а MSVC CRT и Rust `+crt-static` выбраны статическими. TinyASR собирается из соседнего submodule `tinyasr/` командой Cargo с флагом `c-api`; Cargo target dir изолирован внутри CMake build tree, а Release static library линкуется в исполняемые файлы. Поскольку upstream игнорирует `Cargo.lock`, воспроизводимая копия хранится в `patches/tinyasr-Cargo.lock` и автоматически копируется перед `cargo build --locked`.
 
 ## Сборка и запуск
 

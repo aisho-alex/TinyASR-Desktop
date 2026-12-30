@@ -68,7 +68,7 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             desktop/build/Windows/tinyasr-cargo
-          key: windows-cargo-1.96.0-${{ hashFiles('tinyasr/Cargo.lock') }}
+          key: windows-cargo-1.96.0-${{ hashFiles('patches/tinyasr-Cargo.lock') }}
           restore-keys: |
             windows-cargo-1.96.0-
 

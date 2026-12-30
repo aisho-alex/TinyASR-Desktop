@@ -63,6 +63,7 @@ else()
 endif()
 
 set(TINYASR_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../tinyasr" CACHE PATH "TinyASR source directory")
+set(TINYASR_LOCKFILE "${CMAKE_CURRENT_SOURCE_DIR}/../patches/tinyasr-Cargo.lock")
 set(TINYASR_CARGO_TARGET_DIR "${CMAKE_CURRENT_BINARY_DIR}/tinyasr-cargo")
 set(TINYASR_CARGO_BUILD_ARGS build --locked --release --features c-api --target-dir "${TINYASR_CARGO_TARGET_DIR}")
 if(WIN32)
@@ -78,11 +79,12 @@ file(GLOB_RECURSE TINYASR_RUST_SOURCES CONFIGURE_DEPENDS "${TINYASR_ROOT}/src/*.
 
 add_custom_command(
     OUTPUT "${TINYASR_STATIC_LIBRARY}"
+    COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${TINYASR_LOCKFILE}" "${TINYASR_ROOT}/Cargo.lock"
     COMMAND ${TINYASR_CARGO_ENV} "${CARGO_EXECUTABLE}" ${TINYASR_CARGO_BUILD_ARGS}
     WORKING_DIRECTORY "${TINYASR_ROOT}"
     DEPENDS
         "${TINYASR_ROOT}/Cargo.toml"
-        "${TINYASR_ROOT}/Cargo.lock"
+        "${TINYASR_LOCKFILE}"
         ${TINYASR_RUST_SOURCES}
     COMMENT "Building TinyASR C API (static, release)"
     VERBATIM
