@@ -1,6 +1,6 @@
 # Тестирование TinyASR Desktop
 
-Дата последней полной Linux-проверки: **30.12.2026**. Тесты desktop runtime и integration-конвейера не используют Python. Windows-код и PowerShell-сценарии добавлены, но фактический Windows runner прогон ещё не выполнен.
+Дата последней полной Linux-проверки: **30.12.2026**. Тесты desktop runtime и integration-конвейера не используют Python. [Windows CI run 52725788599](https://github.com/aisho-alex/TinyASR-Desktop/actions/runs/52725788599) подтвердил Windows build, полный CTest и ZIP package smoke.
 
 ## Автоматические тесты
 
@@ -57,7 +57,7 @@ cd desktop
 ./desktop/test_windows_package.ps1 -PackageZip ./dist/TinyASRDesktop-0.1.0-windows-x64.zip
 ```
 
-Windows CTest включает тот же набор через `tests/IntegrationTests.ps1`; fake FFmpeg является отдельным helper executable. Package smoke распаковывает ZIP в путь с кириллицей и пробелами и проверяет bundled models/tools через ASR smoke. Все PowerShell-файлы прошли parser check, а `.github/workflows/windows.yml` — `actionlint`. Реальный Windows build/test/package run, WASAPI, микрофон, native dialogs, DPI и темы пока **не проверены**; соответствующие пункты остаются открытыми в `../docs/WINDOWS_BUILD_PLAN.md`.
+Windows CTest включает тот же набор через `tests/IntegrationTests.ps1`; fake FFmpeg является отдельным helper executable. Package smoke распаковывает ZIP в путь с кириллицей и пробелами и проверяет bundled models/tools через ASR smoke. Все PowerShell-файлы прошли parser check, а `.github/workflows/windows.yml` — `actionlint`. [CI run 52725788599](https://github.com/aisho-alex/TinyASR-Desktop/actions/runs/52725788599) успешно выполнил эти автоматические проверки. WASAPI, физический микрофон, native dialogs, DPI, темы и полный ручной GUI/offline checklist пока **не проверены**; соответствующие пункты остаются открытыми в `../docs/WINDOWS_BUILD_PLAN.md`.
 
 ### Sanitizers
 

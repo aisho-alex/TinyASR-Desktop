@@ -43,8 +43,15 @@ $submoduleArchive = Join-Path $work "tinyasr.zip"
 & git -C (Join-Path $Root "tinyasr") archive --format=zip --output=$submoduleArchive HEAD
 if ($LASTEXITCODE -ne 0) { throw "git archive failed for the TinyASR submodule" }
 Expand-Archive -LiteralPath $submoduleArchive -DestinationPath $submoduleStage -Force
+# Upstream tracks every compressed language pack (~1.3 GB). They are binary
+# dependencies, not corresponding source; the required pack is pinned separately.
+Remove-Item -Recurse -Force -ErrorAction SilentlyContinue -LiteralPath (Join-Path $submoduleStage "models")
 
 $output = Join-Path $OutputDir "TinyASRDesktop-$Version-source.zip"
 Remove-Item -Force -ErrorAction SilentlyContinue -LiteralPath $output
 Compress-Archive -CompressionLevel Optimal -LiteralPath $stage -DestinationPath $output
-Write-Host "Created source archive: $output"
+$sourceSize = (Get-Item -LiteralPath $output).Length
+if ($sourceSize -gt 64MB) {
+    throw "Source archive is unexpectedly large ($sourceSize bytes); inspect bundled binary artifacts"
+}
+Write-Host "Created source archive: $output ($sourceSize bytes)"

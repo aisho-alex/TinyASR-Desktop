@@ -53,7 +53,7 @@ rustup target add x86_64-pc-windows-msvc
 ./desktop/test_windows.ps1 -BuildType Release
 ```
 
-Используются generator `Visual Studio 17 2022`, архитектура x64 и `desktop/build/Windows/`. Поддерживается только `Release`: Rust staticlib и C++/JUCE используют один release static CRT; Windows Debug с `/MTd`/`_DEBUG` не заявляется. Текущий код и workflow ожидают фактическую проверку на Windows runner; успешные Linux-тесты не засчитываются как Windows validation.
+Используются generator `Visual Studio 17 2022`, архитектура x64 и `desktop/build/Windows/`. Поддерживается только `Release`: Rust staticlib и C++/JUCE используют один release static CRT; Windows Debug с `/MTd`/`_DEBUG` не заявляется. [CI run 52725788599](https://github.com/aisho-alex/TinyASR-Desktop/actions/runs/52725788599) подтвердил Windows build и полный CTest; ручной GUI/WASAPI checklist остаётся отдельной проверкой.
 
 ## C++-интеграция ASR
 
@@ -222,7 +222,7 @@ git tag v0.1.0
 git push origin v0.1.0
 ```
 
-Тег должен совпадать с версией `project(... VERSION ...)` в `desktop/CMakeLists.txt`. До фактического зелёного прогона workflow Windows packaging не считается проверенным.
+Тег должен совпадать с версией `project(... VERSION ...)` в `desktop/CMakeLists.txt`. Build, CTest и ZIP package smoke подтверждены [CI run 52725788599](https://github.com/aisho-alex/TinyASR-Desktop/actions/runs/52725788599); tag Release и ручной GUI checklist ещё не выполнялись.
 
 ## Автоматическое тестирование
 

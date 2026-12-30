@@ -127,6 +127,10 @@ $lines | Set-Content -Encoding utf8 -LiteralPath $buildInfo
 $zip = Join-Path $dist "$packageName.zip"
 Remove-Item -Force -ErrorAction SilentlyContinue -LiteralPath $zip
 Compress-Archive -CompressionLevel Optimal -LiteralPath $stage -DestinationPath $zip
+$zipSize = (Get-Item -LiteralPath $zip).Length
+if ($zipSize -gt 512MB) {
+    throw "Windows ZIP is unexpectedly large ($zipSize bytes); inspect packaged binary artifacts"
+}
 $zipHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $zip).Hash.ToLowerInvariant()
 "$zipHash  $packageName.zip" | Set-Content -Encoding ascii -LiteralPath (Join-Path $dist "SHA256SUMS-windows-x64.txt")
 

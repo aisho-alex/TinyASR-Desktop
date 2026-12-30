@@ -2,7 +2,7 @@
 
 Этот ZIP собирается из TinyASR Desktop. Точные Git-ревизии, версии инструментов и SHA-256 файлов записываются в соседний `build-info-windows-x64.txt`. Приложение распространяется под AGPL-3.0-or-later; для использования JUCE вне условий AGPLv3 может потребоваться коммерческая лицензия JUCE.
 
-- **TinyASR Desktop:** исходники каталогов `desktop/`, `docs/`, файлов `LICENSE`, `NOTICE.md` и зафиксированного submodule `tinyasr/`. GitHub Release должен содержать source archive с полным содержимым submodule и повторяемыми build/package scripts.
+- **TinyASR Desktop:** исходники каталогов `desktop/`, `docs/`, файлов `LICENSE`, `NOTICE.md` и зафиксированного submodule `tinyasr/`. GitHub Release должен содержать source archive с исходниками submodule и повторяемыми build/package scripts; upstream binary model packs исключены и загружаются отдельно по lock manifest.
 - **TinyASR:** https://github.com/dkaraush/tinyasr.git; submodule-ревизия указана в `build-info-windows-x64.txt`. Статическая desktop-библиотека использует TinyASR C API без Python.
 - **JUCE 9.0.7:** https://github.com/juce-framework/JUCE/releases/tag/9.0.7; URL и SHA-256 Windows archive указаны в `desktop/CMakeLists.txt` и `dependencies.lock.json`.
 - **SQLite 3.51.1:** https://sqlite.org/2025/sqlite-amalgamation-3510100.zip; SHA-256 указан в lock manifest. SQLite находится в public domain.

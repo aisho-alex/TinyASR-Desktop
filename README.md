@@ -54,7 +54,7 @@ FFmpeg позволяет передавать WAV, MP3, M4A, OGG, FLAC, а та
 
 ### Windows 10/11 x64
 
-Добавлена нативная MSVC/Rust-сборка и упаковка в автономный ZIP. До первого успешного прогона `.github/workflows/windows.yml` эта платформа считается **ожидающей Windows CI validation**, а не проверенным релизом.
+Добавлена нативная MSVC/Rust-сборка и упаковка в автономный ZIP. [Windows CI run 52725788599](https://github.com/aisho-alex/TinyASR-Desktop/actions/runs/52725788599) подтвердил build, полный CTest и package smoke; ручной GUI/WASAPI checklist ещё не выполнен.
 
 ```powershell
 # MSVC 2022, CMake, Rust 1.96.0 и 7-Zip должны быть установлены
